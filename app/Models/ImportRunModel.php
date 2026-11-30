@@ -13,7 +13,8 @@ class ImportRunModel extends Model
     protected $returnType    = 'array';
     protected $useTimestamps = true;
     protected $allowedFields = [
-        'profile_id', 'plan_id', 'account_id', 'account_name', 'filename', 'date_from', 'date_to',
+        'profile_id', 'plan_id', 'account_id', 'account_name', 'holding_account_id', 'holding_account_name',
+        'filename', 'date_from', 'date_to',
         'tolerance_days', 'rows_json', 'result_json', 'status', 'created_count',
     ];
     protected array $casts = [

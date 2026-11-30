@@ -11,31 +11,33 @@ use DateTimeImmutable;
  * 2. same amount and |date difference| <= tolerance; when several pairs compete,
  *    smaller date difference wins, then the more similar description.
  *    Pairing is 1:1 and globally greedy, so legitimate duplicates are handled.
+ * 3. rows still unmatched are paired the same way with the red-flagged, non-transfer
+ *    transactions of an optional holding account (e.g. Splitwise): those are proposed
+ *    to be moved to the target account instead of creating a new transaction.
  *
  * Output (plain arrays, JSON serializable):
  *  - matched:   [{row, ynab, date_diff, method}]
+ *  - to_move:   [{row, ynab, date_diff}]   holding-account transactions to move
  *  - missing:   [{row, insertable, reason}]
- *  - ynab_only: [ynab]   unmatched YNAB transactions dated within the file's range
+ *  - ynab_only: [ynab]   unmatched target-account transactions dated within the file's range
  */
 class TransactionMatcher
 {
+    public const HOLDING_FLAG = 'red';
+
     /**
      * @param list<StatementRow>         $rows
-     * @param list<array<string, mixed>> $ynabTransactions as returned by the API
+     * @param list<array<string, mixed>> $ynabTransactions    target account, as returned by the API
+     * @param list<array<string, mixed>> $holdingTransactions holding account (only red-flagged ones are considered)
      */
-    public function match(array $rows, array $ynabTransactions, int $toleranceDays, ?string $today = null): array
+    public function match(array $rows, array $ynabTransactions, int $toleranceDays, ?string $today = null, array $holdingTransactions = []): array
     {
         $today ??= date('Y-m-d');
 
-        $ynab = [];
-        foreach ($ynabTransactions as $tx) {
-            if (empty($tx['deleted'])) {
-                $ynab[$tx['id']] = $tx;
-            }
-        }
+        $ynab = $this->index($ynabTransactions, static fn (array $tx): bool => true);
 
-        $rowMatch  = [];   // row index => [ynab id, date diff, method]
-        $usedYnab  = [];   // ynab id => true
+        $rowMatch = [];   // row index => [ynab id, date diff, method]
+        $usedYnab = [];   // ynab id => true
 
         // 1. import_id
         $byImportId = [];
@@ -52,37 +54,20 @@ class TransactionMatcher
             }
         }
 
-        // 2. amount + date tolerance
-        $byAmount = [];
-        foreach ($ynab as $id => $tx) {
-            if (! isset($usedYnab[$id])) {
-                $byAmount[(int) $tx['amount']][] = $id;
-            }
+        // 2. amount + date tolerance on the target account
+        foreach ($this->pairByAmountAndDate($rows, $rowMatch, $ynab, $usedYnab, $toleranceDays) as $rowIndex => [$id, $diff]) {
+            $rowMatch[$rowIndex] = [$id, $diff, 'amount_date'];
+            $usedYnab[$id]       = true;
         }
 
-        $pairs = [];
-        foreach ($rows as $row) {
-            if (isset($rowMatch[$row->index])) {
-                continue;
-            }
-            foreach ($byAmount[$row->amountMilli] ?? [] as $id) {
-                $diff = $this->dayDiff($row->date, $ynab[$id]['date']);
-                if ($diff <= $toleranceDays) {
-                    $pairs[] = [$diff, -$this->similarity($row, $ynab[$id]), $row->index, $id];
-                }
-            }
-        }
-        usort($pairs, static fn (array $a, array $b): int => [$a[0], $a[1], $a[2]] <=> [$b[0], $b[1], $b[2]]);
+        // 3. same rules on the red-flagged transactions of the holding account
+        $holding = $this->index($holdingTransactions, static fn (array $tx): bool => ($tx['flag_color'] ?? null) === self::HOLDING_FLAG
+            && empty($tx['transfer_account_id']));
+        $usedHolding = [];
+        $moveMatch   = $this->pairByAmountAndDate($rows, $rowMatch, $holding, $usedHolding, $toleranceDays);
 
-        foreach ($pairs as [$diff, , $rowIndex, $id]) {
-            if (! isset($rowMatch[$rowIndex]) && ! isset($usedYnab[$id])) {
-                $rowMatch[$rowIndex] = [$id, $diff, 'amount_date'];
-                $usedYnab[$id]       = true;
-            }
-        }
-
-        // 3. build result
-        $result = ['matched' => [], 'missing' => [], 'ynab_only' => []];
+        // 4. build result
+        $result = ['matched' => [], 'to_move' => [], 'missing' => [], 'ynab_only' => []];
 
         foreach ($rows as $row) {
             if (isset($rowMatch[$row->index])) {
@@ -92,6 +77,17 @@ class TransactionMatcher
                     'ynab'      => $this->summarize($ynab[$id]),
                     'date_diff' => $diff,
                     'method'    => $method,
+                ];
+
+                continue;
+            }
+
+            if (isset($moveMatch[$row->index])) {
+                [$id, $diff]         = $moveMatch[$row->index];
+                $result['to_move'][] = [
+                    'row'       => $row->toArray(),
+                    'ynab'      => $this->summarize($holding[$id]),
+                    'date_diff' => $diff,
                 ];
 
                 continue;
@@ -120,6 +116,61 @@ class TransactionMatcher
         return $result;
     }
 
+    /**
+     * Non-deleted transactions accepted by $filter, keyed by id.
+     */
+    private function index(array $transactions, callable $filter): array
+    {
+        $out = [];
+        foreach ($transactions as $tx) {
+            if (empty($tx['deleted']) && $filter($tx)) {
+                $out[$tx['id']] = $tx;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * 1:1 greedy pairing of the rows not yet in $rowMatch with the transactions not yet in $used:
+     * same amount, |date diff| <= tolerance; best pairs first (date diff, then description similarity).
+     *
+     * @return array<int, array{0: string, 1: int}> row index => [transaction id, date diff]
+     */
+    private function pairByAmountAndDate(array $rows, array $rowMatch, array $transactions, array $used, int $toleranceDays): array
+    {
+        $byAmount = [];
+        foreach ($transactions as $id => $tx) {
+            if (! isset($used[$id])) {
+                $byAmount[(int) $tx['amount']][] = $id;
+            }
+        }
+
+        $pairs = [];
+        foreach ($rows as $row) {
+            if (isset($rowMatch[$row->index])) {
+                continue;
+            }
+            foreach ($byAmount[$row->amountMilli] ?? [] as $id) {
+                $diff = $this->dayDiff($row->date, $transactions[$id]['date']);
+                if ($diff <= $toleranceDays) {
+                    $pairs[] = [$diff, -$this->similarity($row, $transactions[$id]), $row->index, $id];
+                }
+            }
+        }
+        usort($pairs, static fn (array $a, array $b): int => [$a[0], $a[1], $a[2]] <=> [$b[0], $b[1], $b[2]]);
+
+        $out = [];
+        foreach ($pairs as [$diff, , $rowIndex, $id]) {
+            if (! isset($out[$rowIndex]) && ! isset($used[$id])) {
+                $out[$rowIndex] = [$id, $diff];
+                $used[$id]      = true;
+            }
+        }
+
+        return $out;
+    }
+
     private function summarize(array $tx): array
     {
         return [
@@ -132,6 +183,7 @@ class TransactionMatcher
             'approved'    => $tx['approved'] ?? null,
             'import_id'   => $tx['import_id'] ?? null,
             'is_transfer' => ! empty($tx['transfer_account_id']),
+            'flag_color'  => $tx['flag_color'] ?? null,
         ];
     }
 

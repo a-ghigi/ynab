@@ -145,6 +145,51 @@ final class TransactionMatcherTest extends CIUnitTestCase
         $this->assertTrue($r['ynab_only'][0]['is_transfer']);
     }
 
+    public function testRedFlaggedHoldingTransactionIsProposedForMove(): void
+    {
+        $rows    = [$this->row(0, '2026-11-10', -2500, 'PIZZERIA'), $this->row(1, '2026-11-11', -900)];
+        $holding = [
+            $this->tx('sw-red', '2026-11-12', -2500, ['flag_color' => 'red', 'payee_name' => 'Pizzeria']),
+            $this->tx('sw-blue', '2026-11-11', -900, ['flag_color' => 'blue']),         // not red
+        ];
+
+        $r = $this->matcher->match($rows, [], 3, '2026-11-29', $holding);
+
+        $this->assertCount(1, $r['to_move']);
+        $this->assertSame(0, $r['to_move'][0]['row']['index']);
+        $this->assertSame('sw-red', $r['to_move'][0]['ynab']['id']);
+        $this->assertSame(2, $r['to_move'][0]['date_diff']);
+        $this->assertSame([1], array_map(static fn ($m) => $m['row']['index'], $r['missing']));
+        $this->assertSame([], $r['ynab_only']);   // holding transactions never end up in ynab_only
+    }
+
+    public function testTargetAccountMatchWinsOverHolding(): void
+    {
+        $rows = [$this->row(0, '2026-11-10', -2500)];
+
+        $r = $this->matcher->match($rows, [$this->tx('bank', '2026-11-10', -2500)], 3, '2026-11-29', [
+            $this->tx('sw', '2026-11-10', -2500, ['flag_color' => 'red']),
+        ]);
+
+        $this->assertCount(1, $r['matched']);
+        $this->assertSame([], $r['to_move']);
+    }
+
+    public function testHoldingTransfersDeletedAndOutOfToleranceAreIgnored(): void
+    {
+        $rows    = [$this->row(0, '2026-11-10', -2500)];
+        $holding = [
+            $this->tx('transfer', '2026-11-10', -2500, ['flag_color' => 'red', 'transfer_account_id' => 'x']),
+            $this->tx('deleted', '2026-11-10', -2500, ['flag_color' => 'red', 'deleted' => true]),
+            $this->tx('far', '2026-11-20', -2500, ['flag_color' => 'red']),
+        ];
+
+        $r = $this->matcher->match($rows, [], 3, '2026-11-29', $holding);
+
+        $this->assertSame([], $r['to_move']);
+        $this->assertCount(1, $r['missing']);
+    }
+
     public function testFutureRowsAreNotInsertable(): void
     {
         $r = $this->doMatch([$this->row(0, '2026-12-05', -1000), $this->row(1, '2026-11-29', -1000)], []);

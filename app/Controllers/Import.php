@@ -38,6 +38,7 @@ class Import extends BaseController
             'profile_id' => 'required|is_natural_no_zero',
             'plan_id'    => 'required|max_length[36]',
             'account_id' => 'required|max_length[36]',
+            'holding_account_id' => 'permit_empty|max_length[36]',
             'tolerance'  => 'required|is_natural|less_than_equal_to[30]',
             'file'       => "uploaded[file]|max_size[file,{$maxKb}]|ext_in[file,csv,txt,xlsx]",
         ];
@@ -60,6 +61,7 @@ class Import extends BaseController
                 (string) $this->request->getPost('plan_id'),
                 (string) $this->request->getPost('account_id'),
                 (int) $this->request->getPost('tolerance'),
+                (string) $this->request->getPost('holding_account_id'),
             );
         } catch (InvalidArgumentException|YnabException $e) {
             return redirect()->back()->withInput()->with('error', $e->getMessage());
@@ -80,15 +82,22 @@ class Import extends BaseController
 
     public function commit(int $id)
     {
-        $rows = (array) ($this->request->getPost('rows') ?? []);
+        $rows  = (array) ($this->request->getPost('rows') ?? []);
+        $moves = (array) ($this->request->getPost('move') ?? []);
 
         try {
-            $commit = service('reconcile')->commit($id, array_map('intval', $rows));
+            $commit = service('reconcile')->commit($id, array_map('intval', $rows), array_map('intval', $moves));
         } catch (InvalidArgumentException|DomainException|YnabException $e) {
             return redirect()->to('import/' . $id)->with('error', $e->getMessage());
         }
 
         $msg = "Inseriti {$commit['created']} movimenti su YNAB.";
+        if ($commit['moved'] > 0) {
+            $msg .= " Spostati {$commit['moved']} movimenti dall'account di appoggio.";
+        }
+        if ($commit['move_failed_ids'] !== []) {
+            $msg .= ' ATTENZIONE: ' . count($commit['move_failed_ids']) . ' movimenti non risultano spostati da YNAB, controllali a mano.';
+        }
         if ($commit['duplicate_import_ids'] !== []) {
             $msg .= ' ' . count($commit['duplicate_import_ids']) . ' già presenti (import_id duplicato) e ignorati.';
         }

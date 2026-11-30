@@ -27,6 +27,7 @@ Il token si crea in YNAB → *Account Settings* → *Developer Settings* → *Pe
 
 - Ogni riga riceve un `import_id` deterministico (`CI4:` + hash). Se un movimento è già stato inserito dall'app, viene riconosciuto in modo esatto. YNAB rifiuta comunque i duplicati con lo stesso `import_id`.
 - Altrimenti il match è *stesso importo* + *data entro ± N giorni*. A parità di candidati vince la data più vicina, poi la descrizione più simile. L'abbinamento è 1:1, quindi due movimenti identici nello stesso giorno restano distinti.
+- **Account di appoggio** (facoltativo, es. Splitwise): una riga che manca sull'account di destinazione ma corrisponde, con le stesse regole, a una transazione con **flag rosso** dell'account di appoggio non viene creata. Viene proposta per lo *spostamento*: la transazione esistente passa sull'account di destinazione e cambia solo `account_id`. I trasferimenti non vengono mai spostati. Dopo la conferma l'app verifica nella risposta di YNAB che lo spostamento sia avvenuto.
 - Le righe con data futura non sono inseribili, perché YNAB non le accetta.
 - *Solo su YNAB* elenca le transazioni non abbinate con data tra la prima e l'ultima del file. Sono solo segnalate, l'app non le elimina.
 

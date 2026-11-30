@@ -111,6 +111,10 @@ $chk = static fn (string $f) => (old($f) !== null ? (bool) old($f) : ! empty($pr
             <label>Account
                 <select name="default_account_id" id="account" data-selected="<?= esc((string) $v('default_account_id'), 'attr') ?>"><option value="">—</option></select>
             </label>
+            <label>Account di appoggio <small>(es. Splitwise)</small>
+                <select name="default_holding_account_id" id="holding" data-selected="<?= esc((string) $v('default_holding_account_id'), 'attr') ?>"><option value="">—</option></select>
+                <small>Movimenti con flag rosso da spostare sull'account invece di crearli</small>
+            </label>
         </div>
     </fieldset>
 
@@ -177,8 +181,12 @@ $chk = static fn (string $f) => (old($f) !== null ? (bool) old($f) : ! empty($pr
 (() => {
     const plan = document.getElementById('plan');
     const account = document.getElementById('account');
-    plan.addEventListener('change', () => { account.dataset.selected = ''; loadAccounts(plan, account); });
-    if (plan.value) loadAccounts(plan, account);
+    const holding = document.getElementById('holding');
+    plan.addEventListener('change', () => {
+        account.dataset.selected = holding.dataset.selected = '';
+        loadAccounts(plan, account, holding);
+    });
+    if (plan.value) loadAccounts(plan, account, holding);
 })();
 </script>
 <?= $this->endSection() ?>

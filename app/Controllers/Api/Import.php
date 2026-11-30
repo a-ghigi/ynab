@@ -23,6 +23,7 @@ class Import extends BaseApiController
             'profile_id' => 'required|is_natural_no_zero',
             'plan_id'    => 'required|max_length[36]',
             'account_id' => 'required|max_length[36]',
+            'holding_account_id' => 'permit_empty|max_length[36]',
             'tolerance'  => 'permit_empty|is_natural|less_than_equal_to[30]',
             'file'       => "uploaded[file]|max_size[file,{$maxKb}]|ext_in[file,csv,txt,xlsx]",
         ];
@@ -46,6 +47,7 @@ class Import extends BaseApiController
                 (string) $this->request->getPost('plan_id'),
                 (string) $this->request->getPost('account_id'),
                 $tolerance === null || $tolerance === '' ? config(Ynab::class)->defaultToleranceDays : (int) $tolerance,
+                (string) $this->request->getPost('holding_account_id'),
             );
 
             return $this->respondCreated(['run' => $this->present($run)]);
@@ -60,13 +62,13 @@ class Import extends BaseApiController
         return $run === null ? $this->failNotFound('Import non trovato') : $this->respond(['run' => $this->present($run)]);
     }
 
-    /** POST /api/import/{id}/commit  JSON {"rows": [index, ...]} */
+    /** POST /api/import/{id}/commit  JSON {"rows": [index, ...], "move": [index, ...]} */
     public function commit(int $id)
     {
-        $json = $this->request->getJSON(true);
-        $rows = is_array($json) && isset($json['rows']) && is_array($json['rows']) ? $json['rows'] : [];
+        $json  = $this->request->getJSON(true);
+        $list  = static fn (string $k): array => is_array($json) && isset($json[$k]) && is_array($json[$k]) ? array_map('intval', $json[$k]) : [];
 
-        return $this->handle(fn () => $this->respond(['commit' => service('reconcile')->commit($id, array_map('intval', $rows))]));
+        return $this->handle(fn () => $this->respond(['commit' => service('reconcile')->commit($id, $list('rows'), $list('move'))]));
     }
 
     private function present(array $run): array

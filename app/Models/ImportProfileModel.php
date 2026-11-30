@@ -13,7 +13,7 @@ class ImportProfileModel extends Model
         'name', 'file_type', 'delimiter', 'enclosure', 'encoding', 'skip_rows', 'has_header',
         'col_date', 'date_format', 'amount_mode', 'col_amount', 'col_debit', 'col_credit',
         'invert_sign', 'decimal_sep', 'thousands_sep', 'col_payee', 'col_memo',
-        'default_plan_id', 'default_account_id',
+        'default_plan_id', 'default_account_id', 'default_holding_account_id',
     ];
     protected array $casts = [
         'id'          => 'int',
@@ -38,6 +38,8 @@ class ImportProfileModel extends Model
         'thousands_sep' => 'permit_empty|regex_match[/^[., \']$/]',
         'col_payee'     => 'permit_empty|max_length[255]',
         'col_memo'      => 'permit_empty|max_length[1000]',
+
+        'default_holding_account_id' => 'permit_empty|max_length[36]',
     ];
 
     public function listByName(): array
@@ -69,6 +71,8 @@ class ImportProfileModel extends Model
             'col_memo'           => '',
             'default_plan_id'    => '',
             'default_account_id' => '',
+            // account where transactions to reconcile are parked with a red flag (e.g. Splitwise)
+            'default_holding_account_id' => '',
         ];
     }
 
@@ -93,7 +97,7 @@ class ImportProfileModel extends Model
             $data['thousands_sep'] = ' ';
         }
         $data['enclosure'] = $data['enclosure'] === '' ? '"' : mb_substr($data['enclosure'], 0, 1);
-        foreach (['default_plan_id', 'default_account_id', 'col_amount', 'col_debit', 'col_credit', 'col_payee', 'col_memo', 'thousands_sep'] as $nullable) {
+        foreach (['default_plan_id', 'default_account_id', 'default_holding_account_id', 'col_amount', 'col_debit', 'col_credit', 'col_payee', 'col_memo', 'thousands_sep'] as $nullable) {
             if ($data[$nullable] === '') {
                 $data[$nullable] = null;
             }

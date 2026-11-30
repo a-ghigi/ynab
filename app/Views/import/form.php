@@ -17,6 +17,7 @@
                 <option value="<?= $p['id'] ?>"
                         data-plan="<?= esc($p['default_plan_id'] ?? '', 'attr') ?>"
                         data-account="<?= esc($p['default_account_id'] ?? '', 'attr') ?>"
+                        data-holding="<?= esc($p['default_holding_account_id'] ?? '', 'attr') ?>"
                         <?= set_select('profile_id', (string) $p['id']) ?>><?= esc($p['name']) ?></option>
             <?php endforeach ?>
         </select>
@@ -37,6 +38,13 @@
             </select>
         </label>
     </div>
+
+    <label>Account di appoggio <small class="muted">(facoltativo, es. Splitwise)</small>
+        <select name="holding_account_id" id="holding" data-selected="<?= esc(old('holding_account_id') ?? '', 'attr') ?>">
+            <option value="">—</option>
+        </select>
+        <small>I movimenti con flag rosso in questo account che corrispondono a righe del file vengono proposti per lo spostamento sull'account YNAB scelto sopra, invece di crearne di nuovi.</small>
+    </label>
 
     <div class="grid">
         <label>File (CSV o XLSX)
@@ -59,6 +67,7 @@
     const profile = document.getElementById('profile');
     const plan = document.getElementById('plan');
     const account = document.getElementById('account');
+    const holding = document.getElementById('holding');
     if (!profile) return;
 
     function applyProfileDefaults() {
@@ -66,13 +75,17 @@
         if (opt && opt.dataset.plan) {
             plan.value = opt.dataset.plan;
             account.dataset.selected = opt.dataset.account || '';
+            holding.dataset.selected = opt.dataset.holding || '';
         }
-        loadAccounts(plan, account);
+        loadAccounts(plan, account, holding);
     }
     profile.addEventListener('change', applyProfileDefaults);
-    plan.addEventListener('change', () => { account.dataset.selected = ''; loadAccounts(plan, account); });
+    plan.addEventListener('change', () => {
+        account.dataset.selected = holding.dataset.selected = '';
+        loadAccounts(plan, account, holding);
+    });
 
-    if (plan.value) { loadAccounts(plan, account); } else { applyProfileDefaults(); }
+    if (plan.value) { loadAccounts(plan, account, holding); } else { applyProfileDefaults(); }
 })();
 </script>
 <?= $this->endSection() ?>

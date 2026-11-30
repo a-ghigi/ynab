@@ -74,7 +74,7 @@ final class ReconcileServiceTest extends CIUnitTestCase
         $this->assertSame('Conto', $stored['account_name']);
         $this->assertSame('2026-11-03', $stored['date_from']);
         $this->assertSame('2026-11-28', $stored['date_to']);
-        $this->assertSame(['rows' => 5, 'matched' => 1, 'missing' => 4, 'ynab_only' => 1], $stored['result_json']['summary']);
+        $this->assertSame(['rows' => 5, 'matched' => 1, 'to_move' => 0, 'missing' => 4, 'ynab_only' => 1], $stored['result_json']['summary']);
         $this->assertSame('t2', $stored['result_json']['ynab_only'][0]['id']);
         $this->assertCount(2, $stored['result_json']['warnings']);
     }
@@ -160,6 +160,90 @@ final class ReconcileServiceTest extends CIUnitTestCase
             ->willReturn(['transaction_ids' => ['x'], 'duplicate_import_ids' => []]);
 
         $this->assertSame(1, $this->service->commit(5, [2])['created']);
+    }
+
+    public function testAnalyzeMovesRedFlaggedHoldingTransactions(): void
+    {
+        $holdingId = '33333333-3333-3333-3333-333333333333';
+        $this->ynab->method('findAccount')->willReturnCallback(static fn ($plan, $id) => match ($id) {
+            self::ACCOUNT => ['id' => self::ACCOUNT, 'name' => 'Conto'],
+            $holdingId    => ['id' => $holdingId, 'name' => 'Splitwise'],
+            default       => null,
+        });
+        $this->ynab->expects($this->exactly(2))->method('getTransactions')
+            ->willReturnCallback(static fn ($plan, $account) => $account === $holdingId
+                ? [['id' => 'sw1', 'date' => '2026-11-04', 'amount' => -45300, 'payee_name' => 'Esselunga', 'flag_color' => 'red', 'deleted' => false]]
+                : []);
+
+        $stored = null;
+        $this->runs->method('insert')->willReturnCallback(static function (array $data) use (&$stored) {
+            $stored = $data;
+
+            return 1;
+        });
+
+        $this->service->analyze($this->profile(), SUPPORTPATH . 'fixtures/conto_semicolon.csv', 'conto.csv', self::PLAN, self::ACCOUNT, 3, $holdingId);
+
+        $this->assertSame('Splitwise', $stored['holding_account_name']);
+        $this->assertSame(1, $stored['result_json']['summary']['to_move']);
+        $this->assertSame('sw1', $stored['result_json']['to_move'][0]['ynab']['id']);
+        $this->assertSame(4, $stored['result_json']['summary']['missing']);
+    }
+
+    public function testAnalyzeRejectsHoldingEqualToTarget(): void
+    {
+        $this->ynab->method('findAccount')->willReturn(['id' => self::ACCOUNT, 'name' => 'Conto']);
+        $this->expectException(\InvalidArgumentException::class);
+
+        $this->service->analyze($this->profile(), SUPPORTPATH . 'fixtures/conto_semicolon.csv', 'conto.csv', self::PLAN, self::ACCOUNT, 3, self::ACCOUNT);
+    }
+
+    private function runWithMoves(): array
+    {
+        $run = $this->storedRun();
+        $run['result_json']['to_move'] = [
+            ['row' => ['index' => 10, 'date' => '2026-11-10', 'amount_milli' => -2000], 'ynab' => ['id' => 'sw1'], 'date_diff' => 0],
+            ['row' => ['index' => 11, 'date' => '2026-11-11', 'amount_milli' => -3000], 'ynab' => ['id' => 'sw2'], 'date_diff' => 1],
+        ];
+
+        return $run;
+    }
+
+    public function testCommitMovesOnlyAccountIdAndVerifiesResult(): void
+    {
+        $this->runs->method('find')->willReturn($this->runWithMoves());
+        $this->ynab->expects($this->never())->method('createTransactions');
+        $this->ynab->expects($this->once())->method('updateTransactions')
+            ->with(self::PLAN, [['id' => 'sw1', 'account_id' => self::ACCOUNT], ['id' => 'sw2', 'account_id' => self::ACCOUNT]])
+            ->willReturn(['transaction_ids' => ['sw1', 'sw2'], 'transactions' => [
+                ['id' => 'sw1', 'account_id' => self::ACCOUNT],
+                ['id' => 'sw2', 'account_id' => 'still-splitwise'],    // YNAB did not move it
+            ]]);
+        $this->runs->expects($this->once())->method('update')->willReturn(true);
+
+        $commit = $this->service->commit(5, [], [10, 11]);
+
+        $this->assertSame(1, $commit['moved']);
+        $this->assertSame(['sw1'], $commit['moved_ids']);
+        $this->assertSame(['sw2'], $commit['move_failed_ids']);
+        $this->assertSame(0, $commit['created']);
+    }
+
+    public function testCommitMovesAndCreatesTogether(): void
+    {
+        $this->config->bulkChunkSize = 200;
+        $this->runs->method('find')->willReturn($this->runWithMoves());
+        $this->runs->method('update')->willReturn(true);
+        $this->ynab->expects($this->once())->method('updateTransactions')
+            ->with(self::PLAN, [['id' => 'sw2', 'account_id' => self::ACCOUNT]])
+            ->willReturn(['transactions' => [['id' => 'sw2', 'account_id' => self::ACCOUNT]]]);
+        $this->ynab->expects($this->once())->method('createTransactions')
+            ->willReturn(['transaction_ids' => ['n1'], 'duplicate_import_ids' => []]);
+
+        $commit = $this->service->commit(5, [2], [11]);
+
+        $this->assertSame(1, $commit['moved']);
+        $this->assertSame(1, $commit['created']);
     }
 
     public function testCommitTwiceIsRejected(): void

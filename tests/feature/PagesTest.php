@@ -62,18 +62,19 @@ final class PagesTest extends CIUnitTestCase
         $tx  = static fn (string $id, string $d, int $a) => ['id' => $id, 'date' => $d, 'amount' => $a, 'payee_name' => 'Payee ' . $id, 'memo' => null, 'cleared' => 'cleared', 'approved' => true, 'import_id' => null, 'is_transfer' => false];
 
         return [
-            'id' => 9, 'profile_id' => 1, 'plan_id' => self::PLAN, 'account_id' => 'a', 'account_name' => 'Conto',
+            'id' => 9, 'profile_id' => 1, 'plan_id' => self::PLAN, 'account_id' => 'a', 'account_name' => 'Conto', 'holding_account_id' => 'sw', 'holding_account_name' => 'Splitwise',
             'filename' => 'conto.csv', 'date_from' => '2026-11-03', 'date_to' => '2026-11-28', 'tolerance_days' => 3,
             'status' => 'analyzed', 'created_count' => 0, 'rows_json' => [],
             'result_json' => [
                 'matched'   => [['row' => $row(0, '2026-11-03', -45300, 'ESSELUNGA'), 'ynab' => $tx('t1', '2026-11-04', -45300), 'date_diff' => 1, 'method' => 'amount_date']],
+                'to_move'   => [['row' => $row(3, '2026-11-08', -2500, 'PIZZERIA DA MARIO'), 'ynab' => ['flag_color' => 'red'] + $tx('sw1', '2026-11-09', -2500), 'date_diff' => 1]],
                 'missing'   => [
                     ['row' => $row(1, '2026-11-05', 1250000, 'BONIFICO <script>'), 'insertable' => true, 'reason' => null],
                     ['row' => $row(2, '2026-12-05', -100, 'FUTURO'), 'insertable' => false, 'reason' => 'Data futura'],
                 ],
                 'ynab_only' => [$tx('t2', '2026-11-15', -9990)],
                 'warnings'  => ['Riga 9 ignorata: data mancante'],
-                'summary'   => ['rows' => 3, 'matched' => 1, 'missing' => 2, 'ynab_only' => 1],
+                'summary'   => ['rows' => 4, 'matched' => 1, 'to_move' => 1, 'missing' => 2, 'ynab_only' => 1],
             ],
         ];
     }
@@ -99,6 +100,10 @@ final class PagesTest extends CIUnitTestCase
         $r->assertSee('name="rows[]" value="1"');
         $r->assertDontSee('name="rows[]" value="2"');
         $r->assertSee('Payee t2');
+        $r->assertSee('Da spostare da Splitwise');
+        $r->assertSee('PIZZERIA DA MARIO');
+        $r->assertSee('name="move[]" value="3"');
+        $r->assertSee('Conferma su YNAB i selezionati');
     }
 
     public function testUnknownRunIs404(): void

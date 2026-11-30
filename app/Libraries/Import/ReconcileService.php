@@ -34,6 +34,7 @@ class ReconcileService
         string $planId,
         string $accountId,
         int $toleranceDays,
+        ?string $holdingAccountId = null,
     ): array {
         if ($toleranceDays < 0 || $toleranceDays > 30) {
             throw new InvalidArgumentException('La tolleranza deve essere tra 0 e 30 giorni');
@@ -42,6 +43,17 @@ class ReconcileService
         $account = $this->ynab->findAccount($planId, $accountId);
         if ($account === null) {
             throw new InvalidArgumentException('Account YNAB non trovato nel plan selezionato');
+        }
+
+        $holding = null;
+        if ($holdingAccountId !== null && $holdingAccountId !== '') {
+            if ($holdingAccountId === $accountId) {
+                throw new InvalidArgumentException("L'account di appoggio deve essere diverso dall'account di destinazione");
+            }
+            $holding = $this->ynab->findAccount($planId, $holdingAccountId);
+            if ($holding === null) {
+                throw new InvalidArgumentException('Account di appoggio non trovato nel plan selezionato');
+            }
         }
 
         $parsed = $this->parser->parse($filePath, pathinfo($originalName, PATHINFO_EXTENSION), $profile);
@@ -59,12 +71,14 @@ class ReconcileService
         $until = $this->shiftDate($to, $toleranceDays);
 
         $transactions = $this->ynab->getTransactions($planId, $accountId, $since, $until);
-        $result       = $this->matcher->match($parsed->rows, $transactions, $toleranceDays);
+        $holdingTxs   = $holding !== null ? $this->ynab->getTransactions($planId, $holding['id'], $since, $until) : [];
+        $result       = $this->matcher->match($parsed->rows, $transactions, $toleranceDays, null, $holdingTxs);
 
         $result['warnings'] = $parsed->warnings;
         $result['summary']  = [
             'rows'      => count($parsed->rows),
             'matched'   => count($result['matched']),
+            'to_move'   => count($result['to_move']),
             'missing'   => count($result['missing']),
             'ynab_only' => count($result['ynab_only']),
         ];
@@ -74,6 +88,8 @@ class ReconcileService
             'plan_id'        => $planId,
             'account_id'     => $accountId,
             'account_name'   => $account['name'],
+            'holding_account_id'   => $holding['id'] ?? null,
+            'holding_account_name' => $holding['name'] ?? null,
             'filename'       => mb_substr($originalName, 0, 255),
             'date_from'      => $from,
             'date_to'        => $to,
@@ -90,13 +106,15 @@ class ReconcileService
     }
 
     /**
-     * Creates on YNAB the selected missing rows of a run.
+     * Applies the user's choices of a run on YNAB:
+     *  - moves the selected holding-account transactions to the target account (only account_id changes);
+     *  - creates the selected missing rows.
+     * Both steps are idempotent, so a retry after a partial failure is safe.
      *
-     * @param list<int> $rowIndexes indexes (StatementRow::$index) chosen by the user
-     *
-     * @return array{created: int, transaction_ids: list<string>, duplicate_import_ids: list<string>, skipped: list<int>}
+     * @param list<int> $rowIndexes  missing rows to create (StatementRow::$index)
+     * @param list<int> $moveIndexes rows whose matched holding-account transaction must be moved
      */
-    public function commit(int $runId, array $rowIndexes): array
+    public function commit(int $runId, array $rowIndexes, array $moveIndexes = []): array
     {
         $run = $this->runs->find($runId);
         if ($run === null) {
@@ -106,7 +124,7 @@ class ReconcileService
             throw new DomainException('Questo import è già stato confermato: rieseguire l\'analisi del file');
         }
 
-        $wanted = array_flip(array_map('intval', $rowIndexes));
+        $wanted  = array_flip(array_map('intval', $rowIndexes));
         $payload = [];
         $skipped = [];
 
@@ -123,10 +141,37 @@ class ReconcileService
             $payload[] = $this->toYnabTransaction($row, $run['account_id']);
         }
 
-        if ($payload === []) {
-            throw new InvalidArgumentException('Nessun movimento inseribile selezionato');
+        $wantedMoves = array_flip(array_map('intval', $moveIndexes));
+        $moves       = [];
+        foreach ($run['result_json']['to_move'] ?? [] as $move) {
+            if (isset($wantedMoves[$move['row']['index']])) {
+                $moves[] = ['id' => $move['ynab']['id'], 'account_id' => $run['account_id']];
+            }
         }
 
+        if ($payload === [] && $moves === []) {
+            throw new InvalidArgumentException('Nessun movimento selezionato da inserire o spostare');
+        }
+
+        // 1. moves: PATCH only id + account_id, then check YNAB really moved them
+        $movedIds   = [];
+        $moveFailed = [];
+        foreach (array_chunk($moves, max(1, $this->config->bulkChunkSize)) as $chunk) {
+            $data    = $this->ynab->updateTransactions($run['plan_id'], $chunk);
+            $saved   = [];
+            foreach ($data['transactions'] ?? [] as $tx) {
+                $saved[$tx['id']] = $tx['account_id'] ?? null;
+            }
+            foreach ($chunk as $m) {
+                if (($saved[$m['id']] ?? null) === $run['account_id']) {
+                    $movedIds[] = $m['id'];
+                } else {
+                    $moveFailed[] = $m['id'];
+                }
+            }
+        }
+
+        // 2. creations
         $ids        = [];
         $duplicates = [];
         foreach (array_chunk($payload, max(1, $this->config->bulkChunkSize)) as $chunk) {
@@ -140,6 +185,9 @@ class ReconcileService
             'transaction_ids'      => $ids,
             'duplicate_import_ids' => $duplicates,
             'skipped'              => $skipped,
+            'moved'                => count($movedIds),
+            'moved_ids'            => $movedIds,
+            'move_failed_ids'      => $moveFailed,
             'committed_at'         => date('Y-m-d H:i:s'),
         ];
 

@@ -116,6 +116,21 @@ class YnabClient
     }
 
     /**
+     * Bulk partial update (PATCH): each item has `id` plus only the fields to change.
+     * Returns the API `data` object (transaction_ids, transactions, ...).
+     *
+     * @param list<array<string, mixed>> $transactions
+     */
+    public function updateTransactions(string $planId, array $transactions): array
+    {
+        $this->assertId($planId);
+
+        return $this->request('PATCH', "plans/{$planId}/transactions", [
+            'json' => ['transactions' => array_values($transactions)],
+        ]);
+    }
+
+    /**
      * Performs a request and returns the decoded `data` member.
      */
     private function request(string $method, string $path, array $options = []): array
