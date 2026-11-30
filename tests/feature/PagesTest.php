@@ -67,7 +67,7 @@ final class PagesTest extends CIUnitTestCase
             'status' => 'analyzed', 'created_count' => 0, 'rows_json' => [],
             'result_json' => [
                 'matched'   => [
-                    ['row' => $row(0, '2026-11-03', -45300, 'ESSELUNGA'), 'ynab' => $tx('t1', '2026-11-04', -45300), 'date_diff' => 1, 'method' => 'amount_date'],
+                    ['row' => ['check_date' => '2026-11-01'] + $row(0, '2026-11-03', -45300, 'ESSELUNGA'), 'ynab' => $tx('t1', '2026-11-04', -45300), 'date_diff' => 1, 'method' => 'amount_date'],
                     ['row' => $row(4, '2026-11-02', -800, 'BAR'), 'ynab' => ['cleared' => 'uncleared'] + $tx('t3', '2026-11-02', -800), 'date_diff' => 0, 'method' => 'amount_date'],
                 ],
                 'to_move'   => [['row' => $row(3, '2026-11-08', -2500, 'PIZZERIA DA MARIO'), 'ynab' => ['flag_color' => 'red'] + $tx('sw1', '2026-11-09', -2500), 'date_diff' => 1]],
@@ -110,6 +110,8 @@ final class PagesTest extends CIUnitTestCase
         $r->assertSee('name="move[]" value="3"');
         $r->assertSee('Conferma su YNAB i selezionati');
         $r->assertSee('ctrl 07/11/2026');
+        $r->assertSee('<th>Data valuta</th><th>Data YNAB</th>');   // already on YNAB section
+        $r->assertSee('Data op. 01/11/2026');
         $r->assertSee('Ricontrolla su YNAB');
         $r->assertSee('import/9/refresh');
         $r->assertSee('ultimo controllo: 29/11/2026 18:30');

@@ -165,13 +165,13 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== [] || $toClear
     <div class="table-wrap"><table class="striped">
         <thead><tr>
             <th><?php if (! $committed && $toClear !== []): ?><input type="checkbox" class="check-all" data-target="clear-cb" checked aria-label="Seleziona tutti"><?php endif ?></th>
-            <th>Data file</th><th>Data YNAB</th><th>Descrizione file</th><th>Beneficiario YNAB</th><th class="num">Importo</th><th>Stato YNAB</th><th>Criterio</th>
+            <th>Data valuta</th><th>Data YNAB</th><th>Descrizione file</th><th>Beneficiario YNAB</th><th class="num">Importo</th><th>Stato YNAB</th><th>Criterio</th>
         </tr></thead>
         <tbody>
         <?php foreach ($result['matched'] as $mt): $r = $mt['row']; $t = $mt['ynab']; ?>
             <tr>
                 <td><?php if (! $committed && $isUncleared($t)): ?><input type="checkbox" form="commit-form" name="clear[]" value="<?= $r['index'] ?>" checked class="clear-cb" aria-label="Marca cleared"><?php endif ?></td>
-                <td class="date"><?= row_dates($r) ?></td>
+                <td class="date"><?= row_dates($r, 'Data op.') ?></td>
                 <td class="date"><?= date_it($t['date']) ?><?php if ($mt['date_diff']): ?> <span class="muted">(<?= $mt['date_diff'] ?> gg)</span><?php endif ?></td>
                 <td><?= esc(trim($r['payee'] . ' ' . $r['memo'])) ?></td>
                 <td><?= esc($t['payee_name'] ?? '') ?></td>
