@@ -80,7 +80,8 @@ class ImportProfileModel extends Model
         $data = [];
         foreach (self::defaults() as $field => $default) {
             if (is_bool($default)) {
-                $data[$field] = ! empty($input[$field]) ? 1 : 0;
+                // bool, not 0/1: the 'int-bool' cast only accepts booleans on write
+                $data[$field] = ! empty($input[$field]);
             } elseif (array_key_exists($field, $input)) {
                 $data[$field] = is_string($input[$field]) ? trim($input[$field]) : $input[$field];
             } else {

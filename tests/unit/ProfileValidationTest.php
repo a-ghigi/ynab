@@ -70,8 +70,27 @@ final class ProfileValidationTest extends CIUnitTestCase
     {
         $data = ImportProfileModel::fromInput(['name' => 'x']);
 
-        $this->assertSame(0, $data['has_header']);
-        $this->assertSame(0, $data['invert_sign']);
+        $this->assertFalse($data['has_header']);
+        $this->assertFalse($data['invert_sign']);
         $this->assertNull($data['default_plan_id']);
+    }
+
+    /**
+     * Form input must survive the model casts used on insert/update (no DB query is made).
+     */
+    public function testFormInputPassesModelCasts(): void
+    {
+        // lazy connection: never opened because no query runs
+        $db        = \Config\Database::connect(['DBDriver' => 'MySQLi', 'hostname' => 'localhost', 'database' => 'none', 'username' => '', 'password' => ''], false);
+        $model     = new ImportProfileModel($db);
+        $transform = new \ReflectionMethod($model, 'transformDataToArray');
+
+        foreach (['insert', 'update'] as $type) {
+            $row = $transform->invoke($model, ImportProfileModel::fromInput(['has_header' => '1', 'skip_rows' => '3'] + $this->valid()) + ['id' => 5], $type);
+
+            $this->assertSame(1, $row['has_header']);
+            $this->assertSame(0, $row['invert_sign']);
+            $this->assertSame('3', $row['skip_rows']);
+        }
     }
 }
