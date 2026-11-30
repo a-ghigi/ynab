@@ -114,10 +114,10 @@ class Import extends BaseController
             $msg .= ' ATTENZIONE: ' . count($commit['move_failed_ids']) . ' movimenti non risultano spostati da YNAB, controllali a mano.';
         }
         if ($commit['cleared'] > 0) {
-            $msg .= " Marcati cleared {$commit['cleared']} movimenti già presenti.";
+            $msg .=  " Marcati cleared e approvati {$commit['cleared']} movimenti già presenti.";
         }
         if ($commit['clear_failed_ids'] !== []) {
-            $msg .= ' ATTENZIONE: ' . count($commit['clear_failed_ids']) . ' movimenti non risultano marcati cleared da YNAB, controllali a mano.';
+            $msg .= ' ATTENZIONE: ' . count($commit['clear_failed_ids']) . ' movimenti non risultano marcati cleared e approvati da YNAB, controllali a mano.';
         }
         if ($commit['duplicate_import_ids'] !== []) {
             $msg .= ' ' . count($commit['duplicate_import_ids']) . ' già presenti (import_id duplicato) e ignorati.';

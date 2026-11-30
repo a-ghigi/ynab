@@ -69,6 +69,7 @@ final class PagesTest extends CIUnitTestCase
                 'matched'   => [
                     ['row' => ['check_date' => '2026-11-01'] + $row(0, '2026-11-03', -45300, 'ESSELUNGA'), 'ynab' => $tx('t1', '2026-11-04', -45300), 'date_diff' => 1, 'method' => 'amount_date'],
                     ['row' => $row(4, '2026-11-02', -800, 'BAR'), 'ynab' => ['cleared' => 'uncleared'] + $tx('t3', '2026-11-02', -800), 'date_diff' => 0, 'method' => 'amount_date'],
+                    ['row' => $row(5, '2026-11-01', -300, 'EDICOLA'), 'ynab' => ['approved' => false] + $tx('t4', '2026-11-01', -300), 'date_diff' => 0, 'method' => 'amount_date'],
                 ],
                 'to_move'   => [['row' => $row(3, '2026-11-08', -2500, 'PIZZERIA DA MARIO'), 'ynab' => ['flag_color' => 'red'] + $tx('sw1', '2026-11-09', -2500), 'date_diff' => 1]],
                 'missing'   => [
@@ -79,7 +80,7 @@ final class PagesTest extends CIUnitTestCase
                 'warnings'  => ['Riga 9 ignorata: data mancante'],
                 'refreshed_at' => '2026-11-29 18:30:00',
                 'commits'   => [['created' => 1, 'transaction_ids' => ['c1'], 'duplicate_import_ids' => [], 'skipped' => [], 'moved' => 0, 'moved_ids' => [], 'move_failed_ids' => [], 'committed_at' => '2026-11-28 09:00:00']],
-                'summary'   => ['rows' => 5, 'matched' => 2, 'to_move' => 1, 'missing' => 2, 'ynab_only' => 1],
+                'summary'   => ['rows' => 6, 'matched' => 3, 'to_move' => 1, 'missing' => 2, 'ynab_only' => 1],
             ],
         ];
     }
@@ -116,8 +117,9 @@ final class PagesTest extends CIUnitTestCase
         $r->assertSee('import/9/refresh');
         $r->assertSee('ultimo controllo: 29/11/2026 18:30');
         $r->assertSee('Conferma del 2026-11-28 09:00:00');
-        // only the uncleared matched transaction can be marked cleared, through the commit form
-        $r->assertSee('1 da marcare cleared');
+        // only uncleared or unapproved matched transactions are selectable, through the commit form
+        $r->assertSee('2 da marcare cleared e approvare');
+        $r->assertSee('name="clear[]" value="5"');
         $r->assertSee('form="commit-form" name="clear[]" value="4"');
         $r->assertDontSee('name="clear[]" value="0"');
     }

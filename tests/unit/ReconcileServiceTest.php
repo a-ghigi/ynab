@@ -275,15 +275,17 @@ final class ReconcileServiceTest extends CIUnitTestCase
         $this->assertSame(1, $commit['created']);
     }
 
-    public function testCommitMarksSelectedUnclearedMatchesAsCleared(): void
+    public function testCommitMarksSelectedMatchesAsClearedAndApproved(): void
     {
+        $this->config->bulkChunkSize = 200;
         $run = $this->runWithMoves();
-        $run['result_json']['to_move'][0]['ynab']['cleared'] = 'uncleared';
+        $run['result_json']['to_move'][0]['ynab'] += ['cleared' => 'uncleared', 'approved' => false];
         $run['result_json']['matched'] = [
-            ['row' => ['index' => 20], 'ynab' => ['id' => 'm1', 'cleared' => 'uncleared']],
-            ['row' => ['index' => 21], 'ynab' => ['id' => 'm2', 'cleared' => 'uncleared']],
-            ['row' => ['index' => 22], 'ynab' => ['id' => 'm3', 'cleared' => 'reconciled']],   // never touched
-            ['row' => ['index' => 23], 'ynab' => ['id' => 'm4', 'cleared' => 'uncleared']],    // not selected
+            ['row' => ['index' => 20], 'ynab' => ['id' => 'm1', 'cleared' => 'uncleared', 'approved' => false]],
+            ['row' => ['index' => 21], 'ynab' => ['id' => 'm2', 'cleared' => 'uncleared', 'approved' => true]],
+            ['row' => ['index' => 22], 'ynab' => ['id' => 'm3', 'cleared' => 'reconciled', 'approved' => false]], // only approved
+            ['row' => ['index' => 24], 'ynab' => ['id' => 'm5', 'cleared' => 'cleared', 'approved' => true]],     // nothing to do
+            ['row' => ['index' => 23], 'ynab' => ['id' => 'm4', 'cleared' => 'uncleared', 'approved' => false]], // not selected
         ];
         $this->runs->method('find')->willReturn($run);
         $this->runs->method('update')->willReturn(true);
@@ -293,7 +295,7 @@ final class ReconcileServiceTest extends CIUnitTestCase
         $this->ynab->expects($this->exactly(2))->method('updateTransactions')
             ->willReturnCallback(static function (string $plan, array $txs) use (&$sent) {
                 $sent[] = $txs;
-                $back = array_map(static fn ($t) => $t + ['cleared' => 'cleared', 'account_id' => self::ACCOUNT], $txs);
+                $back = array_map(static fn ($t) => $t + ['cleared' => 'cleared', 'approved' => true, 'account_id' => self::ACCOUNT], $txs);
                 if ($txs[0]['id'] === 'm1') {
                     $back[1]['cleared'] = 'uncleared';     // YNAB did not change m2
                 }
@@ -301,15 +303,15 @@ final class ReconcileServiceTest extends CIUnitTestCase
                 return ['transactions' => $back];
             });
 
-        $commit = $this->service->commit(5, [], [10], [20, 21, 22]);
+        $commit = $this->service->commit(5, [], [10], [20, 21, 22, 24]);
 
         $this->assertSame([
-            [['id' => 'sw1', 'account_id' => self::ACCOUNT, 'cleared' => 'cleared']],   // moved uncleared → also cleared
-            [['id' => 'm1', 'cleared' => 'cleared'], ['id' => 'm2', 'cleared' => 'cleared']],
+            [['id' => 'sw1', 'account_id' => self::ACCOUNT, 'cleared' => 'cleared', 'approved' => true]],   // moved → also cleared and approved
+            [['id' => 'm1', 'cleared' => 'cleared', 'approved' => true], ['id' => 'm2', 'cleared' => 'cleared'], ['id' => 'm3', 'approved' => true]],
         ], $sent);
         $this->assertSame(1, $commit['moved']);
-        $this->assertSame(1, $commit['cleared']);
-        $this->assertSame(['m1'], $commit['cleared_ids']);
+        $this->assertSame(2, $commit['cleared']);
+        $this->assertSame(['m1', 'm3'], $commit['cleared_ids']);
         $this->assertSame(['m2'], $commit['clear_failed_ids']);
     }
 

@@ -9,8 +9,8 @@ $result    = \App\Libraries\Import\TransactionMatcher::sortResult($result);
 $insertableCount = count(array_filter($result['missing'], static fn ($m) => $m['insertable']));
 $toMove    = $result['to_move'] ?? [];   // runs analyzed before the holding-account feature have no key
 $holding   = $run['holding_account_name'] ?? null;
-$isUncleared = [\App\Libraries\Import\ReconcileService::class, 'isUncleared'];
-$toClear   = array_filter($result['matched'], static fn ($mt) => $isUncleared($mt['ynab']));
+$needsConfirm = static fn (array $tx): bool => \App\Libraries\Import\ReconcileService::statusChanges($tx) !== [];
+$toClear   = array_filter($result['matched'], static fn ($mt) => $needsConfirm($mt['ynab']));
 $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== [] || $toClear !== []);
 ?>
 <?= $this->extend('layout') ?>
@@ -46,12 +46,12 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== [] || $toClear
 <?php foreach ($commits as $commit): ?>
     <article>
         <strong>Conferma del <?= esc($commit['committed_at']) ?>:</strong>
-        <?= $commit['created'] ?> movimenti creati su YNAB<?php if ($commit['duplicate_import_ids']): ?>, <?= count($commit['duplicate_import_ids']) ?> già presenti (import_id duplicato)<?php endif ?><?php if (! empty($commit['moved'])): ?>, <?= $commit['moved'] ?> spostati da <?= esc($holding ?? 'account di appoggio') ?><?php endif ?><?php if (! empty($commit['cleared'])): ?>, <?= $commit['cleared'] ?> marcati cleared<?php endif ?>.
+        <?= $commit['created'] ?> movimenti creati su YNAB<?php if ($commit['duplicate_import_ids']): ?>, <?= count($commit['duplicate_import_ids']) ?> già presenti (import_id duplicato)<?php endif ?><?php if (! empty($commit['moved'])): ?>, <?= $commit['moved'] ?> spostati da <?= esc($holding ?? 'account di appoggio') ?><?php endif ?><?php if (! empty($commit['cleared'])): ?>, <?= $commit['cleared'] ?> marcati cleared e approvati<?php endif ?>.
         <?php if (! empty($commit['move_failed_ids'])): ?>
             <p class="flash-error"><?= count($commit['move_failed_ids']) ?> movimenti non risultano spostati da YNAB: controllali a mano nell'account <?= esc($holding ?? '') ?>.</p>
         <?php endif ?>
         <?php if (! empty($commit['clear_failed_ids'])): ?>
-            <p class="flash-error"><?= count($commit['clear_failed_ids']) ?> movimenti non risultano marcati cleared da YNAB: controllali a mano.</p>
+            <p class="flash-error"><?= count($commit['clear_failed_ids']) ?> movimenti non risultano marcati cleared e approvati da YNAB: controllali a mano.</p>
         <?php endif ?>
     </article>
 <?php endforeach ?>
@@ -69,7 +69,7 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== [] || $toClear
 <?php if ($holding): ?>
 <section class="group">
     <h3>↪️ Da spostare da <?= esc($holding) ?> (<?= count($toMove) ?>)</h3>
-    <p class="muted">Movimenti del file trovati in <?= esc($holding) ?> con flag rosso: invece di crearne di nuovi, la transazione esistente viene spostata su <?= esc($run['account_name']) ?> e, se non lo è già, marcata cleared (flag, categoria e note restano invariati).</p>
+    <p class="muted">Movimenti del file trovati in <?= esc($holding) ?> con flag rosso: invece di crearne di nuovi, la transazione esistente viene spostata su <?= esc($run['account_name']) ?> e, se non lo è già, marcata cleared e approvata (flag, categoria e note restano invariati).</p>
     <?php if ($toMove === []): ?>
         <p>Nessuno.</p>
     <?php else: ?>
@@ -130,7 +130,7 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== [] || $toClear
 
     <?php if ($canCommit): ?>
         <button type="submit" onclick="return confirm('Applicare su YNAB i movimenti selezionati?')">Conferma su YNAB i selezionati</button>
-        <?php if ($toClear !== []): ?><p class="muted">Include i movimenti da marcare cleared selezionati in «Già presenti su YNAB».</p><?php endif ?>
+        <?php if ($toClear !== []): ?><p class="muted">Include i movimenti da marcare cleared e approvare selezionati in «Già presenti su YNAB».</p><?php endif ?>
     <?php endif ?>
 </form>
 
@@ -158,9 +158,9 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== [] || $toClear
 </section>
 
 <details class="group"<?= $toClear !== [] && ! $committed ? ' open' : '' ?>>
-    <summary><h3 style="display:inline">✅ Già presenti su YNAB (<?= $summary['matched'] ?>)</h3><?php if ($toClear !== []): ?> <span class="muted">· <?= count($toClear) ?> da marcare cleared</span><?php endif ?></summary>
+    <summary><h3 style="display:inline">✅ Già presenti su YNAB (<?= $summary['matched'] ?>)</h3><?php if ($toClear !== []): ?> <span class="muted">· <?= count($toClear) ?> da marcare cleared e approvare</span><?php endif ?></summary>
     <?php if ($toClear !== []): ?>
-        <p class="muted">I movimenti selezionati, ora <em>uncleared</em> su YNAB, vengono marcati <em>cleared</em> alla conferma: l'estratto conto li conferma.</p>
+        <p class="muted">Alla conferma, i movimenti selezionati vengono marcati <em>cleared</em> (se ora <em>uncleared</em>) e approvati: l'estratto conto li conferma. I <em>reconciled</em> restano tali.</p>
     <?php endif ?>
     <div class="table-wrap"><table class="striped">
         <thead><tr>
@@ -170,13 +170,13 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== [] || $toClear
         <tbody>
         <?php foreach ($result['matched'] as $mt): $r = $mt['row']; $t = $mt['ynab']; ?>
             <tr>
-                <td><?php if (! $committed && $isUncleared($t)): ?><input type="checkbox" form="commit-form" name="clear[]" value="<?= $r['index'] ?>" checked class="clear-cb" aria-label="Marca cleared"><?php endif ?></td>
+                <td><?php if (! $committed && $needsConfirm($t)): ?><input type="checkbox" form="commit-form" name="clear[]" value="<?= $r['index'] ?>" checked class="clear-cb" aria-label="Marca cleared e approva"><?php endif ?></td>
                 <td class="date"><?= row_dates($r, 'Data op.') ?></td>
                 <td class="date"><?= date_it($t['date']) ?><?php if ($mt['date_diff']): ?> <span class="muted">(<?= $mt['date_diff'] ?> gg)</span><?php endif ?></td>
                 <td><?= esc(trim($r['payee'] . ' ' . $r['memo'])) ?></td>
                 <td><?= esc($t['payee_name'] ?? '') ?></td>
                 <?= view('partials/amount', ['amount' => $r['amount_milli']]) ?>
-                <td class="muted"><?= esc($t['cleared'] ?? '') ?></td>
+                <td class="muted"><?= esc($t['cleared'] ?? '') ?><?= ($t['approved'] ?? null) === false ? ', da approvare' : '' ?></td>
                 <td class="muted"><?= $mt['method'] === 'import_id' ? 'import_id' : 'importo + data' ?></td>
             </tr>
         <?php endforeach ?>

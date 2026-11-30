@@ -21,14 +21,14 @@ Il token si crea in YNAB → *Account Settings* → *Developer Settings* → *Pe
 
 1. **Profili**: crea un profilo per ogni formato di file (banca/carta), cioè colonne, formato data, separatori e segno degli importi. Le colonne si indicano per nome d'intestazione, lettera (`A`) o numero (`1`). Con *Prova il profilo su un file* vedi come viene interpretato un file senza toccare YNAB.
 2. **Importa**: scegli profilo, plan (budget) e account YNAB, carica il file e imposta la tolleranza in giorni.
-3. **Report**: per ogni movimento vedi se è *già presente*, *mancante* (con checkbox) o *solo su YNAB*. Seleziona i movimenti da inserire, spostare o marcare cleared e conferma.
+3. **Report**: per ogni movimento vedi se è *già presente*, *mancante* (con checkbox) o *solo su YNAB*. Seleziona i movimenti da inserire, spostare o marcare cleared e approvati e conferma.
 
 ### Regole di riconciliazione
 
 - Ogni riga riceve un `import_id` deterministico (`CI4:` + hash). Se un movimento è già stato inserito dall'app, viene riconosciuto in modo esatto. YNAB rifiuta comunque i duplicati con lo stesso `import_id`.
 - Altrimenti il match è *stesso importo* + *data entro ± N giorni*. A parità di candidati vince la data più vicina, poi la descrizione più simile. L'abbinamento è 1:1, quindi due movimenti identici nello stesso giorno restano distinti.
-- **Account di appoggio** (facoltativo, es. Splitwise): una riga che manca sull'account di destinazione ma corrisponde, con le stesse regole, a una transazione con **flag rosso** dell'account di appoggio non viene creata. Viene proposta per lo *spostamento*: la transazione esistente passa sull'account di destinazione e cambia solo `account_id` (più `cleared`, se era *uncleared*). I trasferimenti non vengono mai spostati. Dopo la conferma l'app verifica nella risposta di YNAB che lo spostamento sia avvenuto.
-- **Cleared**: le transazioni *già presenti* ancora *uncleared* su YNAB sono proposte (con checkbox, selezionate di default) per essere marcate *cleared*, perché l'estratto conto le conferma. Le transazioni *reconciled* non vengono mai toccate. Anche qui l'app verifica il nuovo stato nella risposta di YNAB.
+- **Account di appoggio** (facoltativo, es. Splitwise): una riga che manca sull'account di destinazione ma corrisponde, con le stesse regole, a una transazione con **flag rosso** dell'account di appoggio non viene creata. Viene proposta per lo *spostamento*: la transazione esistente passa sull'account di destinazione e cambia solo `account_id` (più `cleared` e `approved`, se non lo erano già). I trasferimenti non vengono mai spostati. Dopo la conferma l'app verifica nella risposta di YNAB che lo spostamento sia avvenuto.
+- **Cleared e approvate**: le transazioni *già presenti* ancora *uncleared* o non approvate su YNAB sono proposte (con checkbox, selezionate di default) per essere marcate *cleared* e approvate, perché l'estratto conto le conferma. Lo stato delle transazioni *reconciled* non viene mai cambiato. Anche qui l'app verifica il nuovo stato nella risposta di YNAB.
 - Le righe con data futura non sono inseribili, perché YNAB non le accetta.
 - *Solo su YNAB* elenca le transazioni non abbinate con data tra la prima e l'ultima del file. Sono solo segnalate, l'app non le elimina.
 
