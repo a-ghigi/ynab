@@ -15,7 +15,7 @@
         .badge { display:inline-block; padding:.1em .5em; border-radius:.4em; font-size:.8em; background: var(--pico-secondary-background); color: var(--pico-secondary-inverse); }
         .flash-error { border-left: 4px solid #c62828; padding-left: 1em; }
         .flash-ok { border-left: 4px solid #2e7d32; padding-left: 1em; }
-        .summary { display:flex; gap:1rem; flex-wrap:wrap; }
+        .summary { display:flex; gap:1rem; flex-wrap:wrap; margin:2rem 0; }
         .summary article { flex:1; min-width:140px; text-align:center; margin:0; }
         .summary strong { font-size:1.8em; display:block; }
         .table-wrap { overflow-x:auto; }
