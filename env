@@ -67,3 +67,23 @@
 #--------------------------------------------------------------------
 
 # logger.threshold = 4
+
+#--------------------------------------------------------------------
+# YNAB IMPORT APP
+#--------------------------------------------------------------------
+# Copy this file to .env and fill in the values below.
+
+# CI_ENVIRONMENT = development
+# app.baseURL = 'http://localhost:8080/'
+
+# Personal Access Token: YNAB → Account Settings → Developer Settings
+# ynab.token = 
+# ynab.defaultToleranceDays = 3
+# ynab.defaultCleared = cleared
+# ynab.defaultApproved = false
+
+# database.default.hostname = localhost
+# database.default.database = ynab
+# database.default.username = ynab
+# database.default.password = 
+# database.default.DBDriver = MySQLi

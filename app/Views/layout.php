@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="it">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title><?= esc($title ?? 'YNAB Import') ?></title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2.0.6/css/pico.min.css">
+    <style>
+        :root { --pico-font-size: 95%; }
+        table { font-size: .9em; }
+        td.num, th.num { text-align: right; white-space: nowrap; }
+        td.date { white-space: nowrap; }
+        .neg { color: #c62828; } .pos { color: #2e7d32; }
+        .muted { color: var(--pico-muted-color); font-size: .85em; }
+        .badge { display:inline-block; padding:.1em .5em; border-radius:.4em; font-size:.8em; background: var(--pico-secondary-background); color: var(--pico-secondary-inverse); }
+        .flash-error { border-left: 4px solid #c62828; padding-left: 1em; }
+        .flash-ok { border-left: 4px solid #2e7d32; padding-left: 1em; }
+        .summary { display:flex; gap:1rem; flex-wrap:wrap; }
+        .summary article { flex:1; min-width:140px; text-align:center; margin:0; }
+        .summary strong { font-size:1.8em; display:block; }
+        .table-wrap { overflow-x:auto; }
+    </style>
+</head>
+<body>
+<header class="container">
+    <nav>
+        <ul><li><strong>YNAB Import</strong></li></ul>
+        <ul>
+            <li><a href="<?= site_url('import') ?>">Importa</a></li>
+            <li><a href="<?= site_url('profiles') ?>">Profili</a></li>
+            <li><a href="<?= site_url('runs') ?>">Storico</a></li>
+        </ul>
+    </nav>
+</header>
+<main class="container">
+    <?php if ($e = session()->getFlashdata('error')): ?>
+        <p class="flash-error"><?= esc($e) ?></p>
+    <?php endif ?>
+    <?php if ($errs = session()->getFlashdata('errors')): ?>
+        <ul class="flash-error"><?php foreach ((array) $errs as $err): ?><li><?= esc($err) ?></li><?php endforeach ?></ul>
+    <?php endif ?>
+    <?php if ($m = session()->getFlashdata('message')): ?>
+        <p class="flash-ok"><?= esc($m) ?></p>
+    <?php endif ?>
+
+    <?= $this->renderSection('content') ?>
+</main>
+<?= $this->renderSection('scripts') ?>
+</body>
+</html>

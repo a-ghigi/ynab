@@ -1,0 +1,98 @@
+<?php
+
+namespace App\Controllers;
+
+use App\Libraries\Ynab\YnabException;
+use App\Models\ImportProfileModel;
+use App\Models\ImportRunModel;
+use CodeIgniter\Exceptions\PageNotFoundException;
+use Config\Ynab;
+use DomainException;
+use InvalidArgumentException;
+
+class Import extends BaseController
+{
+    public function index()
+    {
+        $plans = [];
+        $error = null;
+
+        try {
+            $plans = service('ynab')->getPlans();
+        } catch (YnabException $e) {
+            $error = $e->getMessage();
+        }
+
+        return view('import/form', [
+            'profiles'  => model(ImportProfileModel::class)->listByName(),
+            'plans'     => $plans,
+            'ynabError' => $error,
+            'tolerance' => config(Ynab::class)->defaultToleranceDays,
+        ]);
+    }
+
+    public function analyze()
+    {
+        $maxKb = config(Ynab::class)->maxUploadKb;
+        $rules = [
+            'profile_id' => 'required|is_natural_no_zero',
+            'plan_id'    => 'required|max_length[36]',
+            'account_id' => 'required|max_length[36]',
+            'tolerance'  => 'required|is_natural|less_than_equal_to[30]',
+            'file'       => "uploaded[file]|max_size[file,{$maxKb}]|ext_in[file,csv,txt,xlsx]",
+        ];
+        if (! $this->validate($rules)) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        }
+
+        $profile = model(ImportProfileModel::class)->find((int) $this->request->getPost('profile_id'));
+        if ($profile === null) {
+            return redirect()->back()->withInput()->with('error', 'Profilo non trovato');
+        }
+
+        $file = $this->request->getFile('file');
+
+        try {
+            $run = service('reconcile')->analyze(
+                $profile,
+                $file->getTempName(),
+                $file->getClientName(),
+                (string) $this->request->getPost('plan_id'),
+                (string) $this->request->getPost('account_id'),
+                (int) $this->request->getPost('tolerance'),
+            );
+        } catch (InvalidArgumentException|YnabException $e) {
+            return redirect()->back()->withInput()->with('error', $e->getMessage());
+        }
+
+        return redirect()->to('import/' . $run['id']);
+    }
+
+    public function show(int $id)
+    {
+        $run = model(ImportRunModel::class)->find($id);
+        if ($run === null) {
+            throw PageNotFoundException::forPageNotFound();
+        }
+
+        return view('import/report', ['run' => $run]);
+    }
+
+    public function commit(int $id)
+    {
+        $rows = (array) ($this->request->getPost('rows') ?? []);
+
+        try {
+            $commit = service('reconcile')->commit($id, array_map('intval', $rows));
+        } catch (InvalidArgumentException|DomainException|YnabException $e) {
+            return redirect()->to('import/' . $id)->with('error', $e->getMessage());
+        }
+
+        $msg = "Inseriti {$commit['created']} movimenti su YNAB.";
+        if ($commit['duplicate_import_ids'] !== []) {
+            $msg .= ' ' . count($commit['duplicate_import_ids']) . ' già presenti (import_id duplicato) e ignorati.';
+        }
+
+        return redirect()->to('import/' . $id)->with('message', $msg);
+    }
+}

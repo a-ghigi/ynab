@@ -2,6 +2,11 @@
 
 namespace Config;
 
+use App\Libraries\Import\ReconcileService;
+use App\Libraries\Import\StatementParser;
+use App\Libraries\Import\TransactionMatcher;
+use App\Libraries\Ynab\YnabClient;
+use App\Models\ImportRunModel;
 use CodeIgniter\Config\BaseService;
 
 /**
@@ -19,6 +24,34 @@ use CodeIgniter\Config\BaseService;
  */
 class Services extends BaseService
 {
+    public static function ynab(bool $getShared = true): YnabClient
+    {
+        if ($getShared) {
+            return static::getSharedInstance('ynab');
+        }
+
+        return new YnabClient(
+            static::curlrequest([], null, null, false),
+            config(Ynab::class),
+            static::cache(),
+        );
+    }
+
+    public static function reconcile(bool $getShared = true): ReconcileService
+    {
+        if ($getShared) {
+            return static::getSharedInstance('reconcile');
+        }
+
+        return new ReconcileService(
+            static::ynab(),
+            new StatementParser(),
+            new TransactionMatcher(),
+            model(ImportRunModel::class),
+            config(Ynab::class),
+        );
+    }
+
     /*
      * public static function example($getShared = true)
      * {
