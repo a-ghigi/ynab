@@ -65,10 +65,12 @@ class ReconcileService
 
         StatementRow::assignImportIds($parsed->rows, $accountId);
 
-        $from  = $parsed->dateFrom();
-        $to    = $parsed->dateTo();
-        $since = $this->shiftDate($from, -$toleranceDays);
-        $until = $this->shiftDate($to, $toleranceDays);
+        // fetch window covers every date of the file (main and check date) ± tolerance;
+        // the run's period is the one used for the "solo su YNAB" check
+        $from  = $parsed->periodFrom();
+        $to    = $parsed->periodTo();
+        $since = $this->shiftDate(min($parsed->allDates()), -$toleranceDays);
+        $until = $this->shiftDate(max($parsed->allDates()), $toleranceDays);
 
         $transactions = $this->ynab->getTransactions($planId, $accountId, $since, $until);
         $holdingTxs   = $holding !== null ? $this->ynab->getTransactions($planId, $holding['id'], $since, $until) : [];

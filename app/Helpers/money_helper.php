@@ -19,3 +19,22 @@ if (! function_exists('date_it')) {
         return $d ? $d->format('d/m/Y') : $ymd;
     }
 }
+
+if (! function_exists('row_dates')) {
+    /**
+     * HTML for a statement row's date, plus the check date when it differs.
+     * Accepts the row as array (stored runs) or as StatementRow.
+     */
+    function row_dates(array|object $row): string
+    {
+        $date  = is_array($row) ? $row['date'] : $row->date;
+        $check = is_array($row) ? ($row['check_date'] ?? null) : $row->checkDate;
+
+        $html = esc(date_it($date));
+        if ($check !== null && $check !== $date) {
+            $html .= '<br><span class="muted" title="Data per il controllo">ctrl ' . esc(date_it($check)) . '</span>';
+        }
+
+        return $html;
+    }
+}

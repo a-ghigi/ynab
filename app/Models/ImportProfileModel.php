@@ -11,7 +11,7 @@ class ImportProfileModel extends Model
     protected $useTimestamps = true;
     protected $allowedFields = [
         'name', 'file_type', 'delimiter', 'enclosure', 'encoding', 'skip_rows', 'has_header',
-        'col_date', 'date_format', 'amount_mode', 'col_amount', 'col_debit', 'col_credit',
+        'col_date', 'col_check_date', 'date_format', 'amount_mode', 'col_amount', 'col_debit', 'col_credit',
         'invert_sign', 'decimal_sep', 'thousands_sep', 'col_payee', 'col_memo',
         'default_plan_id', 'default_account_id', 'default_holding_account_id',
     ];
@@ -29,6 +29,7 @@ class ImportProfileModel extends Model
         'encoding'      => 'required|in_list[UTF-8,Windows-1252,ISO-8859-1]',
         'skip_rows'     => 'permit_empty|is_natural|less_than[1000]',
         'col_date'      => 'required|max_length[255]',
+        'col_check_date' => 'permit_empty|max_length[255]',
         'date_format'   => 'required|max_length[20]',
         'amount_mode'   => 'required|in_list[single,debit_credit]',
         'col_amount'    => 'required_without[col_debit]|permit_empty|max_length[255]',
@@ -59,6 +60,7 @@ class ImportProfileModel extends Model
             'skip_rows'          => 0,
             'has_header'         => true,
             'col_date'           => '',
+            'col_check_date'     => '',
             'date_format'        => 'd/m/Y',
             'amount_mode'        => 'single',
             'col_amount'         => '',
@@ -97,7 +99,7 @@ class ImportProfileModel extends Model
             $data['thousands_sep'] = ' ';
         }
         $data['enclosure'] = $data['enclosure'] === '' ? '"' : mb_substr($data['enclosure'], 0, 1);
-        foreach (['default_plan_id', 'default_account_id', 'default_holding_account_id', 'col_amount', 'col_debit', 'col_credit', 'col_payee', 'col_memo', 'thousands_sep'] as $nullable) {
+        foreach (['default_plan_id', 'default_account_id', 'default_holding_account_id', 'col_check_date', 'col_amount', 'col_debit', 'col_credit', 'col_payee', 'col_memo', 'thousands_sep'] as $nullable) {
             if ($data[$nullable] === '') {
                 $data[$nullable] = null;
             }

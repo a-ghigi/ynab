@@ -49,7 +49,7 @@ class TransactionMatcher
         foreach ($rows as $row) {
             $id = $byImportId[$row->importId ?? ''] ?? null;
             if ($id !== null && ! isset($usedYnab[$id])) {
-                $rowMatch[$row->index] = [$id, $this->dayDiff($row->date, $ynab[$id]['date']), 'import_id'];
+                $rowMatch[$row->index] = [$id, $this->rowDayDiff($row, $ynab[$id]['date']), 'import_id'];
                 $usedYnab[$id]         = true;
             }
         }
@@ -102,8 +102,9 @@ class TransactionMatcher
         }
 
         if ($rows !== []) {
-            $from = min(array_map(static fn (StatementRow $r) => $r->date, $rows));
-            $to   = max(array_map(static fn (StatementRow $r) => $r->date, $rows));
+            // statement period: on the check date (e.g. operation date) when the profile has one
+            $from = min(array_map(static fn (StatementRow $r) => $r->periodDate(), $rows));
+            $to   = max(array_map(static fn (StatementRow $r) => $r->periodDate(), $rows));
 
             foreach ($ynab as $id => $tx) {
                 if (! isset($usedYnab[$id]) && $tx['date'] >= $from && $tx['date'] <= $to) {
@@ -152,7 +153,7 @@ class TransactionMatcher
                 continue;
             }
             foreach ($byAmount[$row->amountMilli] ?? [] as $id) {
-                $diff = $this->dayDiff($row->date, $transactions[$id]['date']);
+                $diff = $this->rowDayDiff($row, $transactions[$id]['date']);
                 if ($diff <= $toleranceDays) {
                     $pairs[] = [$diff, -$this->similarity($row, $transactions[$id]), $row->index, $id];
                 }
@@ -185,6 +186,12 @@ class TransactionMatcher
             'is_transfer' => ! empty($tx['transfer_account_id']),
             'flag_color'  => $tx['flag_color'] ?? null,
         ];
+    }
+
+    /** Smallest distance between the transaction date and any of the row's dates. */
+    private function rowDayDiff(StatementRow $row, string $txDate): int
+    {
+        return min(array_map(fn (string $d) => $this->dayDiff($d, $txDate), $row->dates()));
     }
 
     private function dayDiff(string $a, string $b): int

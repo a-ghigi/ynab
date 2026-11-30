@@ -67,6 +67,10 @@ class StatementParser
 
             try {
                 $date = $this->parseDate($raw[$cols['date']] ?? null, (string) $profile['date_format']);
+                $checkDate = null;
+                if ($cols['check_date'] !== null && trim((string) ($raw[$cols['check_date']] ?? '')) !== '') {
+                    $checkDate = $this->parseDate($raw[$cols['check_date']], (string) $profile['date_format']);
+                }
                 $amount = $this->parseRowAmount($raw, $cols, $profile);
             } catch (InvalidArgumentException $e) {
                 $warnings[] = "Riga {$lineNo} ignorata: " . $e->getMessage();
@@ -84,7 +88,7 @@ class StatementParser
             // no fallback: without a payee column (or with an empty cell) the payee stays empty
             $memo = implode(' - ', $memoParts);
 
-            $rows[] = new StatementRow(count($rows), $lineNo, $date, $amount, $payee, $memo);
+            $rows[] = new StatementRow(count($rows), $lineNo, $date, $amount, $payee, $memo, $checkDate);
         }
 
         return new ParseResult($rows, $warnings, $headers, $rawRows);
@@ -126,7 +130,7 @@ class StatementParser
     /** @return list<string> all column references of the profile */
     private function columnRefs(array $profile): array
     {
-        $refs = [$profile['col_date'] ?? '', $profile['col_payee'] ?? ''];
+        $refs = [$profile['col_date'] ?? '', $profile['col_check_date'] ?? '', $profile['col_payee'] ?? ''];
         if (($profile['amount_mode'] ?? 'single') === 'single') {
             $refs[] = $profile['col_amount'] ?? '';
         } else {
@@ -245,7 +249,7 @@ class StatementParser
     }
 
     /**
-     * @return array{date: int, amount: ?int, debit: ?int, credit: ?int, payee: ?int, memo: list<int>}
+     * @return array{date: int, amount: ?int, debit: ?int, credit: ?int, payee: ?int, check_date: ?int, memo: list<int>}
      */
     private function resolveColumns(array $profile, array $headers): array
     {
@@ -257,6 +261,7 @@ class StatementParser
             'debit'  => $single ? null : $this->columnIndex($profile['col_debit'] ?? '', $headers, 'dare/uscite', false),
             'credit' => $single ? null : $this->columnIndex($profile['col_credit'] ?? '', $headers, 'avere/entrate', false),
             'payee'  => $this->columnIndex($profile['col_payee'] ?? '', $headers, 'beneficiario', false),
+            'check_date' => $this->columnIndex($profile['col_check_date'] ?? '', $headers, 'data per il controllo', false),
             'memo'   => [],
         ];
 

@@ -201,6 +201,31 @@ final class StatementParserTest extends CIUnitTestCase
         ]));
     }
 
+    public function testOptionalCheckDateColumn(): void
+    {
+        $profile = $this->profile([
+            'delimiter'      => 'comma',
+            'col_date'       => 'Data Val.',
+            'col_check_date' => 'Data Op.',
+            'col_amount'     => 'Importo',
+            'col_memo'       => 'Causale,Descrizione',
+        ]);
+
+        $result = $this->parser->parse(self::FIXTURES . 'ca_two_dates.csv', 'csv', $profile);
+
+        $this->assertSame('2026-08-27', $result->rows[0]->date);
+        $this->assertSame('2026-08-31', $result->rows[0]->checkDate);
+        $this->assertSame(-500000, $result->rows[0]->amountMilli);
+        $this->assertSame('2026-08-27', $result->dateFrom());     // main date
+        $this->assertSame('2026-08-31', $result->periodFrom());   // statement period on the check date
+        $this->assertSame('2026-09-02', $result->periodTo());
+        $this->assertSame('2026-08-27', min($result->allDates()));
+
+        $withoutCheck = $this->parser->parse(self::FIXTURES . 'ca_two_dates.csv', 'csv', ['col_check_date' => ''] + $profile);
+        $this->assertNull($withoutCheck->rows[0]->checkDate);
+        $this->assertSame('2026-08-27', $withoutCheck->periodFrom());
+    }
+
     public function testUnknownColumnThrows(): void
     {
         $this->expectException(\InvalidArgumentException::class);

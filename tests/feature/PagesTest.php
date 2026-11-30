@@ -69,7 +69,7 @@ final class PagesTest extends CIUnitTestCase
                 'matched'   => [['row' => $row(0, '2026-11-03', -45300, 'ESSELUNGA'), 'ynab' => $tx('t1', '2026-11-04', -45300), 'date_diff' => 1, 'method' => 'amount_date']],
                 'to_move'   => [['row' => $row(3, '2026-11-08', -2500, 'PIZZERIA DA MARIO'), 'ynab' => ['flag_color' => 'red'] + $tx('sw1', '2026-11-09', -2500), 'date_diff' => 1]],
                 'missing'   => [
-                    ['row' => $row(1, '2026-11-05', 1250000, 'BONIFICO <script>'), 'insertable' => true, 'reason' => null],
+                    ['row' => ['check_date' => '2026-11-07'] + $row(1, '2026-11-05', 1250000, 'BONIFICO <script>'), 'insertable' => true, 'reason' => null],
                     ['row' => $row(2, '2026-12-05', -100, 'FUTURO'), 'insertable' => false, 'reason' => 'Data futura'],
                 ],
                 'ynab_only' => [$tx('t2', '2026-11-15', -9990)],
@@ -104,6 +104,7 @@ final class PagesTest extends CIUnitTestCase
         $r->assertSee('PIZZERIA DA MARIO');
         $r->assertSee('name="move[]" value="3"');
         $r->assertSee('Conferma su YNAB i selezionati');
+        $r->assertSee('ctrl 07/11/2026');
     }
 
     public function testUnknownRunIs404(): void

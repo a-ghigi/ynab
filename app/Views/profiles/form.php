@@ -58,7 +58,14 @@ $chk = static fn (string $f) => (old($f) !== null ? (bool) old($f) : ! empty($pr
             Usando i nomi, la riga d'intestazione viene trovata da sola anche se sopra ci sono titoli o righe vuote.
         </p>
         <div class="grid">
-            <label>Colonna data <input name="col_date" value="<?= esc($v('col_date'), 'attr') ?>" required></label>
+            <label>Colonna data
+                <input name="col_date" value="<?= esc($v('col_date'), 'attr') ?>" required>
+                <small>Data con cui il movimento viene inserito su YNAB</small>
+            </label>
+            <label>Colonna data per il controllo <small class="muted">(facoltativa)</small>
+                <input name="col_check_date" value="<?= esc((string) $v('col_check_date'), 'attr') ?>">
+                <small>Es. <code>Data Op.</code> se sopra c'è la data valuta: definisce il periodo dell'estratto (per “solo su YNAB”) e vale come data alternativa nel confronto</small>
+            </label>
             <label>Formato data
                 <input name="date_format" value="<?= esc($v('date_format'), 'attr') ?>" required list="date-formats">
                 <datalist id="date-formats"><option>d/m/Y</option><option>d/m/y</option><option>d-m-Y</option><option>d.m.Y</option><option>Y-m-d</option><option>m/d/Y</option></datalist>
@@ -141,7 +148,7 @@ $chk = static fn (string $f) => (old($f) !== null ? (bool) old($f) : ! empty($pr
             <?php endforeach ?></p>
         <?php endif ?>
 
-        <p><strong><?= count($preview->rows) ?></strong> movimenti letti, periodo <?= date_it($preview->dateFrom()) ?> – <?= date_it($preview->dateTo()) ?>.</p>
+        <p><strong><?= count($preview->rows) ?></strong> movimenti letti, periodo <?= date_it($preview->periodFrom()) ?> – <?= date_it($preview->periodTo()) ?>.</p>
         <?php if ($preview->warnings): ?>
             <details open><summary><?= count($preview->warnings) ?> righe ignorate</summary>
                 <ul class="muted"><?php foreach (array_slice($preview->warnings, 0, 30) as $w): ?><li><?= esc($w) ?></li><?php endforeach ?></ul>
@@ -155,7 +162,7 @@ $chk = static fn (string $f) => (old($f) !== null ? (bool) old($f) : ! empty($pr
             <?php foreach (array_slice($preview->rows, 0, 20) as $r): ?>
                 <tr>
                     <td class="muted"><?= $r->line ?></td>
-                    <td class="date"><?= date_it($r->date) ?></td>
+                    <td class="date"><?= row_dates($r) ?></td>
                     <td><?= esc($r->payee) ?></td>
                     <td class="muted"><?= esc($r->memo) ?></td>
                     <?= view('partials/amount', ['amount' => $r->amountMilli]) ?>

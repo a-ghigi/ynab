@@ -27,4 +27,26 @@ final class ParseResult
     {
         return $this->rows === [] ? null : max(array_map(static fn (StatementRow $r) => $r->date, $this->rows));
     }
+
+    /** Statement period: on the check date column when configured, else on the main date. */
+    public function periodFrom(): ?string
+    {
+        return $this->rows === [] ? null : min(array_map(static fn (StatementRow $r) => $r->periodDate(), $this->rows));
+    }
+
+    public function periodTo(): ?string
+    {
+        return $this->rows === [] ? null : max(array_map(static fn (StatementRow $r) => $r->periodDate(), $this->rows));
+    }
+
+    /** Every date of every row (main and check), to size the YNAB fetch window. */
+    public function allDates(): array
+    {
+        $dates = [];
+        foreach ($this->rows as $row) {
+            array_push($dates, ...$row->dates());
+        }
+
+        return $dates;
+    }
 }

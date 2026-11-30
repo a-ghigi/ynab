@@ -190,6 +190,36 @@ final class TransactionMatcherTest extends CIUnitTestCase
         $this->assertCount(1, $r['missing']);
     }
 
+    public function testCheckDateDefinesYnabOnlyPeriod(): void
+    {
+        // value date 27/08, operation date 31/08: the statement starts on 31/08
+        $rows = [
+            new StatementRow(0, 2, '2026-08-27', -500000, '', 'AFFITTO', '2026-08-31'),
+            new StatementRow(1, 3, '2026-09-02', -47800, '', 'ESSELUNGA', '2026-09-02'),
+        ];
+        $txs = [
+            $this->tx('affitto', '2026-08-27', -500000),
+            $this->tx('esselunga', '2026-09-02', -47800),
+            $this->tx('condominio', '2026-08-28', -200000),   // before the statement by operation date
+        ];
+
+        $r = $this->doMatch($rows, $txs, 0);
+
+        $this->assertCount(2, $r['matched']);
+        $this->assertSame([], $r['ynab_only']);
+    }
+
+    public function testEitherDateCanMatch(): void
+    {
+        // YNAB transaction entered with the operation date, far from the value date
+        $row = new StatementRow(0, 2, '2026-08-20', -1000, '', 'X', '2026-08-31');
+
+        $r = $this->doMatch([$row], [$this->tx('a', '2026-08-31', -1000)], 0);
+
+        $this->assertCount(1, $r['matched']);
+        $this->assertSame(0, $r['matched'][0]['date_diff']);
+    }
+
     public function testFutureRowsAreNotInsertable(): void
     {
         $r = $this->doMatch([$this->row(0, '2026-12-05', -1000), $this->row(1, '2026-11-29', -1000)], []);

@@ -16,7 +16,20 @@ final class StatementRow
         public readonly int $amountMilli, // negative = outflow
         public readonly string $payee,
         public readonly string $memo,
+        public readonly ?string $checkDate = null, // Y-m-d, optional second date (e.g. operation date)
     ) {
+    }
+
+    /** Date used for the statement period ("solo su YNAB" range). */
+    public function periodDate(): string
+    {
+        return $this->checkDate ?? $this->date;
+    }
+
+    /** All the row's dates, for matching against YNAB. */
+    public function dates(): array
+    {
+        return array_values(array_unique(array_filter([$this->date, $this->checkDate])));
     }
 
     public function description(): string
@@ -34,12 +47,13 @@ final class StatementRow
             'payee'        => $this->payee,
             'memo'         => $this->memo,
             'import_id'    => $this->importId,
+            'check_date'   => $this->checkDate,
         ];
     }
 
     public static function fromArray(array $a): self
     {
-        $row           = new self((int) $a['index'], (int) $a['line'], $a['date'], (int) $a['amount_milli'], $a['payee'], $a['memo']);
+        $row           = new self((int) $a['index'], (int) $a['line'], $a['date'], (int) $a['amount_milli'], $a['payee'], $a['memo'], $a['check_date'] ?? null);
         $row->importId = $a['import_id'] ?? null;
 
         return $row;

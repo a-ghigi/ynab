@@ -79,6 +79,35 @@ final class ReconcileServiceTest extends CIUnitTestCase
         $this->assertCount(2, $stored['result_json']['warnings']);
     }
 
+    public function testAnalyzeWithCheckDateUsesWiderFetchWindowAndCheckPeriod(): void
+    {
+        $this->ynab->method('findAccount')->willReturn(['id' => self::ACCOUNT, 'name' => 'Conto']);
+        $this->ynab->expects($this->once())->method('getTransactions')
+            ->with(self::PLAN, self::ACCOUNT, '2026-08-24', '2026-09-05')   // all dates ± 3
+            ->willReturn([]);
+
+        $stored = null;
+        $this->runs->method('insert')->willReturnCallback(static function (array $data) use (&$stored) {
+            $stored = $data;
+
+            return 1;
+        });
+
+        $profile = [
+            'delimiter'      => 'comma',
+            'col_date'       => 'Data Val.',
+            'col_check_date' => 'Data Op.',
+            'col_amount'     => 'Importo',
+            'col_memo'       => 'Descrizione',
+        ] + ImportProfileModel::defaults();
+
+        $this->service->analyze($profile, SUPPORTPATH . 'fixtures/ca_two_dates.csv', 'ca.csv', self::PLAN, self::ACCOUNT, 3);
+
+        $this->assertSame('2026-08-31', $stored['date_from']);
+        $this->assertSame('2026-09-02', $stored['date_to']);
+        $this->assertSame('2026-08-31', $stored['rows_json'][0]['check_date']);
+    }
+
     public function testAnalyzeRejectsUnknownAccount(): void
     {
         $this->ynab->method('findAccount')->willReturn(null);

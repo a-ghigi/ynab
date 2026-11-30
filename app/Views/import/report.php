@@ -65,7 +65,7 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== []);
         <?php foreach ($toMove as $mv): $r = $mv['row']; $t = $mv['ynab']; ?>
             <tr>
                 <td><?php if (! $committed): ?><input type="checkbox" name="move[]" value="<?= $r['index'] ?>" checked class="move-cb"><?php endif ?></td>
-                <td class="date"><?= date_it($r['date']) ?></td>
+                <td class="date"><?= row_dates($r) ?></td>
                 <td class="date"><?= date_it($t['date']) ?><?php if ($mv['date_diff']): ?> <span class="muted">(<?= $mv['date_diff'] ?> gg)</span><?php endif ?></td>
                 <td><?= esc(trim($r['payee'] . ' ' . $r['memo'])) ?></td>
                 <td><?= esc($t['payee_name'] ?? '') ?></td>
@@ -97,7 +97,7 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== []);
                         <span title="<?= esc($m['reason'] ?? '', 'attr') ?>">⛔</span>
                     <?php endif ?>
                 </td>
-                <td class="date"><?= date_it($r['date']) ?></td>
+                <td class="date"><?= row_dates($r) ?></td>
                 <td><?= esc($r['payee']) ?></td>
                 <td class="muted"><?= esc($r['memo']) ?><?php if ($m['reason']): ?><br><em><?= esc($m['reason']) ?></em><?php endif ?></td>
                 <?= view('partials/amount', ['amount' => $r['amount_milli']]) ?>
@@ -141,7 +141,7 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== []);
         <tbody>
         <?php foreach ($result['matched'] as $mt): $r = $mt['row']; $t = $mt['ynab']; ?>
             <tr>
-                <td class="date"><?= date_it($r['date']) ?></td>
+                <td class="date"><?= row_dates($r) ?></td>
                 <td class="date"><?= date_it($t['date']) ?><?php if ($mt['date_diff']): ?> <span class="muted">(<?= $mt['date_diff'] ?> gg)</span><?php endif ?></td>
                 <td><?= esc(trim($r['payee'] . ' ' . $r['memo'])) ?></td>
                 <td><?= esc($t['payee_name'] ?? '') ?></td>
