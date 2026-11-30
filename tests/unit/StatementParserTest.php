@@ -189,6 +189,18 @@ final class StatementParserTest extends CIUnitTestCase
         $this->parser->parse(self::FIXTURES . 'cp1252.csv', 'csv', $this->profile(['encoding' => 'Windows-1252', 'col_date' => 'Datta', 'col_amount' => 'Importo']));
     }
 
+    public function testWholeHeaderLineInSingleColumnFieldGivesClearError(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage("Nel campo della colonna 'data' va indicata una sola colonna, non l'elenco delle intestazioni: scegli una tra 'Data', 'Descrizione', 'Importo'");
+
+        $this->parser->parse(self::FIXTURES . 'cp1252.csv', 'csv', $this->profile([
+            'encoding'   => 'Windows-1252',
+            'col_date'   => 'Data,Descrizione,Importo',
+            'col_amount' => 'Importo',
+        ]));
+    }
+
     public function testUnknownColumnThrows(): void
     {
         $this->expectException(\InvalidArgumentException::class);

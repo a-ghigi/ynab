@@ -301,6 +301,19 @@ class StatementParser
             return $n - 1;
         }
 
+        // a common mistake: the whole header line pasted into a single-column field
+        $parts = array_filter(array_map('trim', explode(',', $ref)));
+        if (count($parts) > 1) {
+            $keys  = array_map(fn ($h) => $this->headerKey((string) $h), $headers);
+            $found = array_values(array_filter($parts, fn ($p) => in_array($this->headerKey($p), $keys, true)));
+            if (count($found) > 1) {
+                throw new InvalidArgumentException(
+                    "Nel campo della colonna '{$label}' va indicata una sola colonna, non l'elenco delle intestazioni: "
+                    . "scegli una tra " . implode(', ', array_map(static fn ($f) => "'{$f}'", $found)),
+                );
+            }
+        }
+
         throw new InvalidArgumentException("Colonna '{$ref}' ({$label}) non trovata nell'intestazione del file");
     }
 
