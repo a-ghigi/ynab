@@ -172,14 +172,15 @@ class TransactionMatcher
             foreach ($byAmount[$row->amountMilli] ?? [] as $id) {
                 $diff = $this->rowDayDiff($row, $transactions[$id]['date']);
                 if ($diff <= $toleranceDays) {
-                    $pairs[] = [$diff, -$this->similarity($row, $transactions[$id]), $row->index, $id];
+                    [$words, $chars] = $this->similarity($row, $transactions[$id]);
+                    $pairs[]         = [$diff, -$words, -$chars, $row->index, $id];
                 }
             }
         }
-        usort($pairs, static fn (array $a, array $b): int => [$a[0], $a[1], $a[2]] <=> [$b[0], $b[1], $b[2]]);
+        usort($pairs, static fn (array $a, array $b): int => [$a[0], $a[1], $a[2], $a[3]] <=> [$b[0], $b[1], $b[2], $b[3]]);
 
         $out = [];
-        foreach ($pairs as [$diff, , $rowIndex, $id]) {
+        foreach ($pairs as [$diff, , , $rowIndex, $id]) {
             if (! isset($out[$rowIndex]) && ! isset($used[$id])) {
                 $out[$rowIndex] = [$id, $diff];
                 $used[$id]      = true;
@@ -223,9 +224,15 @@ class TransactionMatcher
     }
 
     /**
-     * Description similarity in [0, 100].
+     * Description similarity between a statement row and a YNAB transaction:
+     *  [0] share of the transaction's words (>= 3 letters) found in the row's description, in [0, 1].
+     *      Bank descriptions are long ("POS CARTA ... C/O REX BAR RIMINI") while YNAB payees are short
+     *      ("Il Rex"), so "how much of the payee appears in the bank text" is the meaningful measure;
+     *  [1] character similarity (similar_text %), only as a last tie-breaker.
+     *
+     * @return array{0: float, 1: float}
      */
-    private function similarity(StatementRow $row, array $tx): float
+    private function similarity(StatementRow $row, array $tx): array
     {
         $a = $this->normalize($row->description());
         $b = $this->normalize(implode(' ', array_filter([
@@ -235,12 +242,24 @@ class TransactionMatcher
         ])));
 
         if ($a === '' || $b === '') {
-            return 0.0;
+            return [0.0, 0.0];
         }
 
-        similar_text($a, $b, $percent);
+        $rowWords = array_flip(explode(' ', $a));
+        $txWords  = array_values(array_unique(array_filter(explode(' ', $b), static fn ($w) => mb_strlen($w) >= 3)));
+        $found    = 0;
+        foreach ($txWords as $w) {
+            // whole word, or contained in a longer word ("esselunga" in "esselungamilano")
+            if (isset($rowWords[$w]) || str_contains($a, $w)) {
+                $found++;
+            }
+        }
+        $words = $txWords === [] ? 0.0 : $found / count($txWords);
 
-        return $percent;
+        // similar_text is O(n^3): compare short prefixes only
+        similar_text(mb_substr($a, 0, 120), mb_substr($b, 0, 120), $percent);
+
+        return [$words, $percent];
     }
 
     private function normalize(string $s): string
@@ -248,7 +267,6 @@ class TransactionMatcher
         $s = mb_strtolower($s);
         $s = preg_replace('/[^\p{L}\s]+/u', ' ', $s);  // drop digits/punctuation (card numbers, dates...)
 
-        // similar_text is O(n^3): keep strings short
-        return mb_substr(trim(preg_replace('/\s+/u', ' ', $s)), 0, 120);
+        return trim(preg_replace('/\s+/u', ' ', $s));
     }
 }

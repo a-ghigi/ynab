@@ -107,6 +107,22 @@ final class TransactionMatcherTest extends CIUnitTestCase
         $this->assertSame([0 => 'e', 1 => 'n'], $pairs);
     }
 
+    public function testShortPayeeContainedInLongBankTextWins(): void
+    {
+        // real case: two YNAB -5,00 on the same day, one file row (Rex Bar)
+        $row = new StatementRow(0, 152, '2026-09-06', -5000, '',
+            'PAGAMENTO TRAMITE POS - POS CARTA CA DEBIT VISA N. ****8947 DEL 06/09/26 ORE 09:00 C/O REX BAR RIMINI RN ITA');
+        $txs = [
+            $this->tx('transfer', '2026-09-06', -5000, ['payee_name' => 'Transfer : Splitwise', 'memo' => 'Splitwise: Brace 11-25', 'transfer_account_id' => 'sw']),
+            $this->tx('rex', '2026-09-06', -5000, ['payee_name' => 'Il Rex']),
+        ];
+
+        $r = $this->doMatch([$row], $txs);
+
+        $this->assertSame('rex', $r['matched'][0]['ynab']['id']);
+        $this->assertSame(['transfer'], array_column($r['ynab_only'], 'id'));
+    }
+
     public function testImportIdMatchWinsEvenIfDateDiffers(): void
     {
         $row           = $this->row(0, '2026-11-10', -1000);
