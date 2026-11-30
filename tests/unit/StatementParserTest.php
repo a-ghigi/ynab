@@ -66,7 +66,7 @@ final class StatementParserTest extends CIUnitTestCase
         ]));
 
         $this->assertSame('PAGAMENTO POS ESSELUNGA; MILANO - 03/11/2026', $result->rows[0]->memo);
-        $this->assertSame(mb_substr($result->rows[0]->memo, 0, 100), $result->rows[0]->payee);
+        $this->assertSame('', $result->rows[0]->payee);   // no payee column → empty, never taken from the memo
     }
 
     public function testDebitCreditWithDotDecimalsAndInvertedSign(): void

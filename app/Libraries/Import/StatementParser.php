@@ -81,10 +81,8 @@ class StatementParser
                     $memoParts[] = $v;
                 }
             }
+            // no fallback: without a payee column (or with an empty cell) the payee stays empty
             $memo = implode(' - ', $memoParts);
-            if ($payee === '' && $memo !== '') {
-                $payee = mb_substr($memo, 0, 100);
-            }
 
             $rows[] = new StatementRow(count($rows), $lineNo, $date, $amount, $payee, $memo);
         }

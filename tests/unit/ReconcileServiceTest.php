@@ -246,6 +246,17 @@ final class ReconcileServiceTest extends CIUnitTestCase
         $this->assertSame(1, $commit['created']);
     }
 
+    public function testEmptyPayeeIsSentAsNull(): void
+    {
+        $tx = $this->service->toYnabTransaction(
+            ['date' => '2026-11-03', 'amount_milli' => -1000, 'payee' => '', 'memo' => 'POS 1234', 'import_id' => 'CI4:x'],
+            self::ACCOUNT,
+        );
+
+        $this->assertNull($tx['payee_name']);
+        $this->assertSame('POS 1234', $tx['memo']);
+    }
+
     public function testCommitTwiceIsRejected(): void
     {
         $this->runs->method('find')->willReturn($this->storedRun(ImportRunModel::STATUS_COMMITTED));
