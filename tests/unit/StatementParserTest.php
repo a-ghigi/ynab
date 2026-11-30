@@ -131,6 +131,42 @@ final class StatementParserTest extends CIUnitTestCase
         $this->assertSame(1500000, $rows[1]->amountMilli);
     }
 
+    public function testXlsxWithEmptyFirstColumnAndTitleRowsFindsHeaderByName(): void
+    {
+        $sheet = (new Spreadsheet())->getActiveSheet();
+        $sheet->setCellValue('B1', 'Movimenti conto');           // title, then a blank row
+        $sheet->fromArray([
+            ['Data', 'Descrizione', 'Importo'],
+            ['03/11/2026', 'ESSELUNGA', -45.3],
+        ], null, 'B3');                                           // column A empty
+        $path = tempnam(sys_get_temp_dir(), 'xlsx');
+        (new Xlsx($sheet->getParent()))->save($path);
+
+        try {
+            $byName = $this->parser->parse($path, 'xlsx', $this->profile(['col_date' => 'Data', 'col_amount' => 'Importo', 'col_payee' => 'Descrizione']));
+            $byLetter = $this->parser->parse($path, 'xlsx', $this->profile(['skip_rows' => 2, 'col_date' => 'B', 'col_amount' => 'D', 'col_payee' => 'C']));
+        } finally {
+            unlink($path);
+        }
+
+        foreach ([$byName, $byLetter] as $result) {
+            $this->assertSame(['', 'Data', 'Descrizione', 'Importo'], $result->headers);
+            $this->assertCount(1, $result->rows);
+            $this->assertSame('2026-11-03', $result->rows[0]->date);
+            $this->assertSame(-45300, $result->rows[0]->amountMilli);
+            $this->assertSame('ESSELUNGA', $result->rows[0]->payee);
+            $this->assertSame(4, $result->rows[0]->line);
+        }
+    }
+
+    public function testMissingColumnErrorDescribesHeaderRow(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('intestazione letta alla riga 1: A: Data, B: Descrizione, C: Importo');
+
+        $this->parser->parse(self::FIXTURES . 'cp1252.csv', 'csv', $this->profile(['encoding' => 'Windows-1252', 'col_date' => 'Datta', 'col_amount' => 'Importo']));
+    }
+
     public function testUnknownColumnThrows(): void
     {
         $this->expectException(\InvalidArgumentException::class);

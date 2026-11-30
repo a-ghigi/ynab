@@ -4,6 +4,7 @@ namespace App\Libraries\Import;
 
 use DateTimeImmutable;
 use InvalidArgumentException;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use Throwable;
@@ -34,13 +35,22 @@ class StatementParser
         $table = array_slice($table, $skip);
         $firstLine = $skip + 1;
 
-        $headers = [];
+        $headers    = [];
+        $headerLine = null;
         if (! empty($profile['has_header']) && $table !== []) {
-            $headers = array_map(static fn ($h) => trim((string) $h), array_shift($table));
-            $firstLine++;
+            // titles/blank rows above the header are skipped automatically
+            $h          = $this->findHeaderRow($table, $profile);
+            $headers    = array_map(static fn ($v) => trim((string) $v), $table[$h]);
+            $headerLine = $firstLine + $h;
+            $table      = array_slice($table, $h + 1);
+            $firstLine  = $headerLine + 1;
         }
 
-        $cols = $this->resolveColumns($profile, $headers);
+        try {
+            $cols = $this->resolveColumns($profile, $headers);
+        } catch (InvalidArgumentException $e) {
+            throw new InvalidArgumentException($e->getMessage() . $this->describeHeaders($headers, $headerLine), 0, $e);
+        }
 
         $rows     = [];
         $warnings = [];
@@ -85,6 +95,74 @@ class StatementParser
     /**
      * @return list<list<mixed>>
      */
+    /**
+     * Index of the header row: the first of the first 50 rows containing every column
+     * referenced by name in the profile; without name references, the first non-blank row.
+     * Falls back to the first row (the caller then reports the missing column).
+     */
+    private function findHeaderRow(array $table, array $profile): int
+    {
+        $names = [];
+        foreach ($this->columnRefs($profile) as $ref) {
+            if (! $this->isPositionalRef($ref)) {
+                $names[] = mb_strtolower($ref);
+            }
+        }
+
+        foreach (array_slice($table, 0, 50, true) as $i => $row) {
+            if ($this->isBlank($row)) {
+                continue;
+            }
+            if ($names === []) {
+                return $i;
+            }
+            $cells = array_map(static fn ($v) => mb_strtolower(trim((string) $v)), $row);
+            if (array_diff($names, $cells) === []) {
+                return $i;
+            }
+        }
+
+        return 0;
+    }
+
+    /** @return list<string> all column references of the profile */
+    private function columnRefs(array $profile): array
+    {
+        $refs = [$profile['col_date'] ?? '', $profile['col_payee'] ?? ''];
+        if (($profile['amount_mode'] ?? 'single') === 'single') {
+            $refs[] = $profile['col_amount'] ?? '';
+        } else {
+            $refs[] = $profile['col_debit'] ?? '';
+            $refs[] = $profile['col_credit'] ?? '';
+        }
+        $refs = array_merge($refs, explode(',', (string) ($profile['col_memo'] ?? '')));
+
+        return array_values(array_filter(array_map(static fn ($r) => trim((string) $r), $refs), static fn ($r) => $r !== ''));
+    }
+
+    /** "B", "AB", "3": a position rather than a header name */
+    private function isPositionalRef(string $ref): bool
+    {
+        return (bool) preg_match('/^(?:[A-Za-z]{1,2}|\d+)$/', $ref);
+    }
+
+    private function describeHeaders(array $headers, ?int $line): string
+    {
+        if ($line === null) {
+            return '';
+        }
+
+        $parts = [];
+        foreach ($headers as $i => $h) {
+            if ($h !== '') {
+                $parts[] = Coordinate::stringFromColumnIndex($i + 1) . ': ' . $h;
+            }
+        }
+
+        return " (intestazione letta alla riga {$line}: " . ($parts === [] ? 'vuota' : implode(', ', $parts))
+            . '. Se è la riga sbagliata, controlla "Righe da saltare all\'inizio")';
+    }
+
     private function readTable(string $path, string $extension, array $profile): array
     {
         $type = $profile['file_type'] ?? 'auto';

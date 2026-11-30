@@ -50,7 +50,13 @@ $chk = static fn (string $f) => (old($f) !== null ? (bool) old($f) : ! empty($pr
     </fieldset>
 
     <fieldset>
-        <legend><strong>Colonne</strong> <span class="muted">– nome dell'intestazione, lettera (A, B…) o numero (1, 2…)</span></legend>
+        <legend><strong>Colonne</strong></legend>
+        <p class="muted">
+            Per ogni campo indica la colonna del file: col <strong>nome dell'intestazione</strong> (consigliato, es. <code>Data contabile</code>),
+            con la <strong>lettera</strong> come in Excel (<code>B</code>) o col <strong>numero</strong> (<code>2</code>).
+            Lettere e numeri contano dalla colonna A del foglio, anche se è vuota.
+            Usando i nomi, la riga d'intestazione viene trovata da sola anche se sopra ci sono titoli o righe vuote.
+        </p>
         <div class="grid">
             <label>Colonna data <input name="col_date" value="<?= esc($v('col_date'), 'attr') ?>" required></label>
             <label>Formato data
