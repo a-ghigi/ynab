@@ -159,6 +159,28 @@ final class StatementParserTest extends CIUnitTestCase
         }
     }
 
+    public function testLongMultilineHeaderMatchesIgnoringWhitespace(): void
+    {
+        $long  = "Data contabile dell'operazione\n(gg/mm/aaaa) come riportata nell'estratto conto ufficiale della banca emittente";
+        $sheet = (new Spreadsheet())->getActiveSheet();
+        $sheet->fromArray([[$long, 'Importo'], ['03/11/2026', -1]]);
+        $path = tempnam(sys_get_temp_dir(), 'xlsx');
+        (new Xlsx($sheet->getParent()))->save($path);
+
+        try {
+            $result = $this->parser->parse($path, 'xlsx', $this->profile([
+                'col_date'   => str_replace("\n", ' ', strtoupper($long)),   // pasted on one line, different case
+                'col_amount' => 'importo',
+            ]));
+        } finally {
+            unlink($path);
+        }
+
+        $this->assertGreaterThan(100, mb_strlen($long));
+        $this->assertSame(str_replace("\n", ' ', $long), $result->headers[0]);
+        $this->assertSame('2026-11-03', $result->rows[0]->date);
+    }
+
     public function testMissingColumnErrorDescribesHeaderRow(): void
     {
         $this->expectException(\InvalidArgumentException::class);

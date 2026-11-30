@@ -28,16 +28,16 @@ class ImportProfileModel extends Model
         'delimiter'     => 'required|in_list[auto,semicolon,comma,tab,pipe]',
         'encoding'      => 'required|in_list[UTF-8,Windows-1252,ISO-8859-1]',
         'skip_rows'     => 'permit_empty|is_natural|less_than[1000]',
-        'col_date'      => 'required|max_length[100]',
+        'col_date'      => 'required|max_length[255]',
         'date_format'   => 'required|max_length[20]',
         'amount_mode'   => 'required|in_list[single,debit_credit]',
-        'col_amount'    => 'required_without[col_debit]|permit_empty|max_length[100]',
-        'col_debit'     => 'permit_empty|max_length[100]',
-        'col_credit'    => 'permit_empty|max_length[100]',
+        'col_amount'    => 'required_without[col_debit]|permit_empty|max_length[255]',
+        'col_debit'     => 'permit_empty|max_length[255]',
+        'col_credit'    => 'permit_empty|max_length[255]',
         'decimal_sep'   => 'required|regex_match[/^[.,]$/]',
         'thousands_sep' => 'permit_empty|regex_match[/^[., \']$/]',
-        'col_payee'     => 'permit_empty|max_length[100]',
-        'col_memo'      => 'permit_empty|max_length[255]',
+        'col_payee'     => 'permit_empty|max_length[255]',
+        'col_memo'      => 'permit_empty|max_length[1000]',
     ];
 
     public function listByName(): array

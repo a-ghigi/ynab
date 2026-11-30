@@ -40,7 +40,7 @@ class StatementParser
         if (! empty($profile['has_header']) && $table !== []) {
             // titles/blank rows above the header are skipped automatically
             $h          = $this->findHeaderRow($table, $profile);
-            $headers    = array_map(static fn ($v) => trim((string) $v), $table[$h]);
+            $headers    = array_map(fn ($v) => $this->clean($v), $table[$h]);
             $headerLine = $firstLine + $h;
             $table      = array_slice($table, $h + 1);
             $firstLine  = $headerLine + 1;
@@ -105,7 +105,7 @@ class StatementParser
         $names = [];
         foreach ($this->columnRefs($profile) as $ref) {
             if (! $this->isPositionalRef($ref)) {
-                $names[] = mb_strtolower($ref);
+                $names[] = $this->headerKey($ref);
             }
         }
 
@@ -116,7 +116,7 @@ class StatementParser
             if ($names === []) {
                 return $i;
             }
-            $cells = array_map(static fn ($v) => mb_strtolower(trim((string) $v)), $row);
+            $cells = array_map(fn ($v) => $this->headerKey((string) $v), $row);
             if (array_diff($names, $cells) === []) {
                 return $i;
             }
@@ -138,6 +138,15 @@ class StatementParser
         $refs = array_merge($refs, explode(',', (string) ($profile['col_memo'] ?? '')));
 
         return array_values(array_filter(array_map(static fn ($r) => trim((string) $r), $refs), static fn ($r) => $r !== ''));
+    }
+
+    /**
+     * Comparison key for header names: case and whitespace (spaces, line breaks
+     * inside the cell) are ignored, so "Data\nOperazione" matches "Data operazione".
+     */
+    private function headerKey(string $name): string
+    {
+        return mb_strtolower(preg_replace('/\s+/u', '', $name));
     }
 
     /** "B", "AB", "3": a position rather than a header name */
@@ -276,7 +285,7 @@ class StatementParser
         }
 
         foreach ($headers as $i => $h) {
-            if (mb_strtolower($h) === mb_strtolower($ref)) {
+            if ($this->headerKey($h) === $this->headerKey($ref)) {
                 return $i;
             }
         }
