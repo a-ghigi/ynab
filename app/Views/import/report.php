@@ -62,6 +62,7 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== []);
     <?= csrf_field() ?>
 
 <?php if ($holding): ?>
+<section class="group">
     <h3>↪️ Da spostare da <?= esc($holding) ?> (<?= count($toMove) ?>)</h3>
     <p class="muted">Movimenti del file trovati in <?= esc($holding) ?> con flag rosso: invece di crearne di nuovi, la transazione esistente viene spostata su <?= esc($run['account_name']) ?> (cambia solo l'account; flag, categoria e note restano invariati).</p>
     <?php if ($toMove === []): ?>
@@ -87,8 +88,10 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== []);
         </tbody>
     </table></div>
     <?php endif ?>
+</section>
 <?php endif ?>
 
+<section class="group">
     <h3>➕ Mancanti su YNAB (<?= $summary['missing'] ?>)</h3>
     <?php if ($result['missing'] === []): ?>
         <p>Nessuno: tutti i movimenti del file sono già su YNAB<?= $toMove !== [] ? ' o da spostare' : '' ?>.</p>
@@ -118,12 +121,14 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== []);
         </tbody>
     </table></div>
     <?php endif ?>
+</section>
 
     <?php if ($canCommit): ?>
         <button type="submit" onclick="return confirm('Applicare su YNAB inserimenti e spostamenti selezionati?')">Conferma su YNAB i selezionati</button>
     <?php endif ?>
 </form>
 
+<section class="group">
 <h3>⚠️ Solo su YNAB (<?= $summary['ynab_only'] ?>)</h3>
 <p class="muted">Transazioni YNAB dello stesso account con data nel periodo del file ma senza corrispondenza nel file.</p>
 <?php if ($result['ynab_only'] === []): ?>
@@ -144,8 +149,9 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== []);
         </tbody>
     </table></div>
 <?php endif ?>
+</section>
 
-<details>
+<details class="group">
     <summary><h3 style="display:inline">✅ Già presenti su YNAB (<?= $summary['matched'] ?>)</h3></summary>
     <div class="table-wrap"><table class="striped">
         <thead><tr><th>Data file</th><th>Data YNAB</th><th>Descrizione file</th><th>Beneficiario YNAB</th><th class="num">Importo</th><th>Criterio</th></tr></thead>

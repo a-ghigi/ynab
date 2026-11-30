@@ -19,6 +19,10 @@
         .summary article { flex:1; min-width:140px; text-align:center; margin:0; }
         .summary strong { font-size:1.8em; display:block; }
         .table-wrap { overflow-x:auto; }
+        .group { border: 1px solid var(--pico-muted-border-color); border-radius: var(--pico-border-radius); padding: 1rem 1.25rem; margin: 2rem 0; }
+        .group > h3:first-child, .group > summary h3 { margin-top: 0; }
+        details.group > summary { margin-bottom: 0; }
+        details.group[open] > summary { margin-bottom: 1rem; }
     </style>
 </head>
 <body>
