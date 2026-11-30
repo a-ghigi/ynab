@@ -332,7 +332,7 @@ class StatementParser
             return ExcelDate::excelToDateTimeObject($value)->format('Y-m-d');
         }
 
-        $value = trim((string) $value);
+        $value = $this->stripTextMarker((string) $value);
         foreach ([$value, strtok($value, ' T')] as $candidate) {
             $dt = DateTimeImmutable::createFromFormat('!' . $format, $candidate);
             $errors = DateTimeImmutable::getLastErrors();
@@ -378,7 +378,7 @@ class StatementParser
             return (int) round($value * 1000);
         }
 
-        $s = trim((string) $value);
+        $s = $this->stripTextMarker((string) $value);
         if ($s === '') {
             return null;
         }
@@ -417,6 +417,17 @@ class StatementParser
         }
 
         return $negative ? -$milli : $milli;
+    }
+
+    /**
+     * Trims and removes the leading apostrophe that many exports put in front of
+     * values starting with -, + or digits to force them as text in Excel ('-47,80).
+     */
+    private function stripTextMarker(string $value): string
+    {
+        $value = trim($value);
+
+        return str_starts_with($value, "'") ? trim(substr($value, 1)) : $value;
     }
 
     private function isBlank(array $raw): bool

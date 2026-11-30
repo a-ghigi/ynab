@@ -225,6 +225,9 @@ final class StatementParserTest extends CIUnitTestCase
         yield ['1 234,56', ',', ' ', 1234560];
         yield ['0,0005', ',', '.', 1];
         yield ['', ',', '.', null];
+        yield ["'-47,80", ',', '.', -47800];              // Excel text marker
+        yield ["'2.025,00", ',', '.', 2025000];
+        yield ["1'234.50", '.', "'", 1234500];          // apostrophe as thousands separator still works
     }
 
     public function testImportIdsAreDeterministicAndDistinguishDuplicates(): void
