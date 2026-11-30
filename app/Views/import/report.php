@@ -3,7 +3,7 @@
 $result    = $run['result_json'];
 $summary   = $result['summary'];
 $committed = $run['status'] === 'committed';
-$commit    = $result['commit'] ?? null;
+$commits   = \App\Libraries\Import\ReconcileService::commitsOf($result);
 // also for runs analyzed with an older ordering
 $result    = \App\Libraries\Import\TransactionMatcher::sortResult($result);
 $insertableCount = count(array_filter($result['missing'], static fn ($m) => $m['insertable']));
@@ -24,6 +24,15 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== []);
     </p>
 </hgroup>
 
+<form method="post" action="<?= site_url('import/' . $run['id'] . '/refresh') ?>" style="display:flex;gap:1rem;align-items:center;flex-wrap:wrap">
+    <?= csrf_field() ?>
+    <button type="submit" class="secondary" style="margin:0">Ricontrolla su YNAB</button>
+    <span class="muted">
+        Rilegge YNAB e aggiorna il report senza ricaricare il file<?php if (! empty($result['refreshed_at'])): ?>
+        · ultimo controllo: <?= esc(date('d/m/Y H:i', strtotime($result['refreshed_at']))) ?><?php endif ?>
+    </span>
+</form>
+
 <div class="summary">
     <article><strong><?= $summary['rows'] ?></strong>movimenti nel file</article>
     <article><strong><?= $summary['matched'] ?></strong>già su YNAB</article>
@@ -32,7 +41,7 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== []);
     <article><strong><?= $summary['ynab_only'] ?></strong>solo su YNAB</article>
 </div>
 
-<?php if ($commit): ?>
+<?php foreach ($commits as $commit): ?>
     <article>
         <strong>Conferma del <?= esc($commit['committed_at']) ?>:</strong>
         <?= $commit['created'] ?> movimenti creati su YNAB<?php if ($commit['duplicate_import_ids']): ?>, <?= count($commit['duplicate_import_ids']) ?> già presenti (import_id duplicato)<?php endif ?><?php if (! empty($commit['moved'])): ?>, <?= $commit['moved'] ?> spostati da <?= esc($holding ?? 'account di appoggio') ?><?php endif ?>.
@@ -40,7 +49,7 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== []);
             <p class="flash-error"><?= count($commit['move_failed_ids']) ?> movimenti non risultano spostati da YNAB: controllali a mano nell'account <?= esc($holding ?? '') ?>.</p>
         <?php endif ?>
     </article>
-<?php endif ?>
+<?php endforeach ?>
 
 <?php if ($result['warnings']): ?>
     <details>

@@ -38,15 +38,4 @@ final class ParseResult
     {
         return $this->rows === [] ? null : max(array_map(static fn (StatementRow $r) => $r->periodDate(), $this->rows));
     }
-
-    /** Every date of every row (main and check), to size the YNAB fetch window. */
-    public function allDates(): array
-    {
-        $dates = [];
-        foreach ($this->rows as $row) {
-            array_push($dates, ...$row->dates());
-        }
-
-        return $dates;
-    }
 }

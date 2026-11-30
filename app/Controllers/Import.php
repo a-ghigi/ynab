@@ -80,6 +80,20 @@ class Import extends BaseController
         return view('import/report', ['run' => $run]);
     }
 
+    /**
+     * Recomputes the report with the current YNAB data, without reloading the file.
+     */
+    public function refresh(int $id)
+    {
+        try {
+            service('reconcile')->refresh($id);
+        } catch (InvalidArgumentException|YnabException $e) {
+            return redirect()->to('import/' . $id)->with('error', $e->getMessage());
+        }
+
+        return redirect()->to('import/' . $id)->with('message', 'Report aggiornato con i dati attuali di YNAB.');
+    }
+
     public function commit(int $id)
     {
         $rows  = (array) ($this->request->getPost('rows') ?? []);

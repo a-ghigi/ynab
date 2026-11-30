@@ -65,25 +65,13 @@ class ReconcileService
 
         StatementRow::assignImportIds($parsed->rows, $accountId);
 
-        // fetch window covers every date of the file (main and check date) ± tolerance;
         // the run's period is the one used for the "solo su YNAB" check
-        $from  = $parsed->periodFrom();
-        $to    = $parsed->periodTo();
-        $since = $this->shiftDate(min($parsed->allDates()), -$toleranceDays);
-        $until = $this->shiftDate(max($parsed->allDates()), $toleranceDays);
+        $from = $parsed->periodFrom();
+        $to   = $parsed->periodTo();
 
-        $transactions = $this->ynab->getTransactions($planId, $accountId, $since, $until);
-        $holdingTxs   = $holding !== null ? $this->ynab->getTransactions($planId, $holding['id'], $since, $until) : [];
-        $result       = $this->matcher->match($parsed->rows, $transactions, $toleranceDays, null, $holdingTxs);
-
+        $result             = $this->reconcile($parsed->rows, $planId, $accountId, $holding['id'] ?? null, $toleranceDays);
         $result['warnings'] = $parsed->warnings;
-        $result['summary']  = [
-            'rows'      => count($parsed->rows),
-            'matched'   => count($result['matched']),
-            'to_move'   => count($result['to_move']),
-            'missing'   => count($result['missing']),
-            'ynab_only' => count($result['ynab_only']),
-        ];
+        $result['commits']  = [];
 
         $data = [
             'profile_id'     => $profile['id'] ?? null,
@@ -105,6 +93,87 @@ class ReconcileService
         $id = $this->runs->insert($data, true);
 
         return ['id' => (int) $id] + $data;
+    }
+
+    /**
+     * Re-reads YNAB and recomputes the report of a run from its stored statement rows,
+     * e.g. after changes made directly on YNAB. Also allowed on confirmed runs: the run
+     * goes back to "analyzed" so more rows can be confirmed; the confirmation history
+     * is kept (duplicates are prevented by import_id anyway).
+     *
+     * @return array the updated run
+     */
+    public function refresh(int $runId): array
+    {
+        $run = $this->runs->find($runId);
+        if ($run === null) {
+            throw new InvalidArgumentException('Import non trovato');
+        }
+
+        $rows = array_map(static fn (array $r) => StatementRow::fromArray($r), $run['rows_json'] ?? []);
+        if ($rows === []) {
+            throw new InvalidArgumentException('Questo import non contiene movimenti');
+        }
+
+        $previous = $run['result_json'] ?? [];
+        $result   = $this->reconcile($rows, $run['plan_id'], $run['account_id'], $run['holding_account_id'] ?? null, (int) $run['tolerance_days']);
+
+        $result['warnings']     = $previous['warnings'] ?? [];
+        $result['commits']      = self::commitsOf($previous);
+        $result['refreshed_at'] = date('Y-m-d H:i:s');
+
+        $data = [
+            'status'      => ImportRunModel::STATUS_ANALYZED,
+            'result_json' => $result,
+        ];
+        $this->runs->update($runId, $data);
+
+        return $data + $run;
+    }
+
+    /**
+     * Confirmations of a run, oldest first. Runs confirmed before the history existed
+     * stored a single `commit` entry.
+     */
+    public static function commitsOf(array $result): array
+    {
+        if (isset($result['commits'])) {
+            return $result['commits'];
+        }
+
+        return isset($result['commit']) ? [$result['commit']] : [];
+    }
+
+    /**
+     * Reads the YNAB transactions around the statement dates and matches them with the rows.
+     *
+     * @param list<StatementRow> $rows (with import ids)
+     */
+    private function reconcile(array $rows, string $planId, string $accountId, ?string $holdingAccountId, int $toleranceDays): array
+    {
+        // fetch window covers every date of the file (main and check date) ± tolerance
+        $dates = [];
+        foreach ($rows as $row) {
+            array_push($dates, ...$row->dates());
+        }
+        $since = $this->shiftDate(min($dates), -$toleranceDays);
+        $until = $this->shiftDate(max($dates), $toleranceDays);
+
+        $transactions = $this->ynab->getTransactions($planId, $accountId, $since, $until);
+        $holdingTxs   = $holdingAccountId !== null && $holdingAccountId !== ''
+            ? $this->ynab->getTransactions($planId, $holdingAccountId, $since, $until)
+            : [];
+
+        $result            = $this->matcher->match($rows, $transactions, $toleranceDays, null, $holdingTxs);
+        $result['summary'] = [
+            'rows'      => count($rows),
+            'matched'   => count($result['matched']),
+            'to_move'   => count($result['to_move']),
+            'missing'   => count($result['missing']),
+            'ynab_only' => count($result['ynab_only']),
+        ];
+
+        return $result;
     }
 
     /**
@@ -193,12 +262,14 @@ class ReconcileService
             'committed_at'         => date('Y-m-d H:i:s'),
         ];
 
-        $result           = $run['result_json'];
-        $result['commit'] = $commit;
+        // history of confirmations: a run can be refreshed and confirmed again
+        $result            = $run['result_json'];
+        $result['commits'] = [...self::commitsOf($result), $commit];
+        unset($result['commit']);
 
         $this->runs->update($runId, [
             'status'        => ImportRunModel::STATUS_COMMITTED,
-            'created_count' => count($ids),
+            'created_count' => (int) ($run['created_count'] ?? 0) + count($ids),
             'result_json'   => $result,
         ]);
 

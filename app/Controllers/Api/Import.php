@@ -62,6 +62,12 @@ class Import extends BaseApiController
         return $run === null ? $this->failNotFound('Import non trovato') : $this->respond(['run' => $this->present($run)]);
     }
 
+    /** POST /api/import/{id}/refresh: recompute the report with the current YNAB data */
+    public function refresh(int $id)
+    {
+        return $this->handle(fn () => $this->respond(['run' => $this->present(service('reconcile')->refresh($id))]));
+    }
+
     /** POST /api/import/{id}/commit  JSON {"rows": [index, ...], "move": [index, ...]} */
     public function commit(int $id)
     {

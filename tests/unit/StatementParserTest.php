@@ -219,7 +219,6 @@ final class StatementParserTest extends CIUnitTestCase
         $this->assertSame('2026-08-27', $result->dateFrom());     // main date
         $this->assertSame('2026-08-31', $result->periodFrom());   // statement period on the check date
         $this->assertSame('2026-09-02', $result->periodTo());
-        $this->assertSame('2026-08-27', min($result->allDates()));
 
         $withoutCheck = $this->parser->parse(self::FIXTURES . 'ca_two_dates.csv', 'csv', ['col_check_date' => ''] + $profile);
         $this->assertNull($withoutCheck->rows[0]->checkDate);

@@ -10,6 +10,7 @@ $routes->get('import', 'Import::index');
 $routes->post('import/analyze', 'Import::analyze');
 $routes->get('import/(:num)', 'Import::show/$1');
 $routes->post('import/(:num)/commit', 'Import::commit/$1');
+$routes->post('import/(:num)/refresh', 'Import::refresh/$1');
 
 $routes->get('profiles', 'Profiles::index');
 $routes->get('profiles/new', 'Profiles::new');
@@ -30,4 +31,5 @@ $routes->group('api', ['namespace' => 'App\Controllers\Api'], static function (R
     $routes->post('import/analyze', 'Import::analyze');
     $routes->get('import/(:num)', 'Import::show/$1');
     $routes->post('import/(:num)/commit', 'Import::commit/$1');
+    $routes->post('import/(:num)/refresh', 'Import::refresh/$1');
 });

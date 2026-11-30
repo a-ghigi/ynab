@@ -159,7 +159,7 @@ final class ReconcileServiceTest extends CIUnitTestCase
             });
 
         $this->runs->expects($this->once())->method('update')
-            ->with(5, $this->callback(static fn (array $d) => $d['status'] === 'committed' && $d['created_count'] === 3 && $d['result_json']['commit']['created'] === 3))
+            ->with(5, $this->callback(static fn (array $d) => $d['status'] === 'committed' && $d['created_count'] === 3 && $d['result_json']['commits'][0]['created'] === 3))
             ->willReturn(true);
 
         $commit = $this->service->commit(5, [0, 1, 2, 3]);
@@ -284,6 +284,80 @@ final class ReconcileServiceTest extends CIUnitTestCase
 
         $this->assertNull($tx['payee_name']);
         $this->assertSame('POS 1234', $tx['memo']);
+    }
+
+    public function testRefreshRereadsYnabWithStoredRunAndKeepsHistory(): void
+    {
+        $holdingId = '33333333-3333-3333-3333-333333333333';
+        $row       = static fn (int $i, string $date, int $amount, ?string $check = null) => [
+            'index' => $i, 'line' => $i + 2, 'date' => $date, 'amount_milli' => $amount,
+            'payee' => '', 'memo' => 'X' . $i, 'import_id' => 'CI4:' . $i, 'check_date' => $check,
+        ];
+        $oldCommit = ['created' => 2, 'transaction_ids' => ['a', 'b'], 'duplicate_import_ids' => [], 'skipped' => [], 'committed_at' => '2026-11-29 10:00:00'];
+
+        $this->runs->method('find')->with(5)->willReturn([
+            'id' => 5, 'plan_id' => self::PLAN, 'account_id' => self::ACCOUNT, 'holding_account_id' => $holdingId,
+            'tolerance_days' => 2, 'status' => ImportRunModel::STATUS_COMMITTED, 'created_count' => 2,
+            'rows_json'   => [$row(0, '2026-11-10', -1000, '2026-11-12'), $row(1, '2026-11-20', -2000)],
+            'result_json' => ['warnings' => ['Riga 9 ignorata'], 'commit' => $oldCommit],   // run confirmed before the history existed
+        ]);
+
+        // same window as analyze: all dates (main and check) ± tolerance, target and holding account
+        $calls = [];
+        $this->ynab->expects($this->exactly(2))->method('getTransactions')
+            ->willReturnCallback(static function ($plan, $account, $since, $until) use (&$calls, $holdingId) {
+                $calls[] = [$account, $since, $until];
+
+                return $account === $holdingId ? [] : [   // row 0 was added on YNAB meanwhile
+                    ['id' => 'new', 'date' => '2026-11-12', 'amount' => -1000, 'deleted' => false],
+                ];
+            });
+
+        $saved = null;
+        $this->runs->expects($this->once())->method('update')
+            ->willReturnCallback(static function ($id, array $data) use (&$saved) {
+                $saved = $data;
+
+                return true;
+            });
+
+        $run = $this->service->refresh(5);
+
+        $this->assertSame([[self::ACCOUNT, '2026-11-08', '2026-11-22'], [$holdingId, '2026-11-08', '2026-11-22']], $calls);
+        $this->assertSame(ImportRunModel::STATUS_ANALYZED, $saved['status']);
+        $this->assertSame(['rows' => 2, 'matched' => 1, 'to_move' => 0, 'missing' => 1, 'ynab_only' => 0], $saved['result_json']['summary']);
+        $this->assertSame('new', $saved['result_json']['matched'][0]['ynab']['id']);
+        $this->assertSame(['Riga 9 ignorata'], $saved['result_json']['warnings']);
+        $this->assertSame([$oldCommit], $saved['result_json']['commits']);
+        $this->assertNotEmpty($saved['result_json']['refreshed_at']);
+        $this->assertSame($saved['result_json'], $run['result_json']);
+        $this->assertSame(5, $run['id']);
+    }
+
+    public function testCommitAfterRefreshAppendsToHistoryAndSumsCreated(): void
+    {
+        $run                               = $this->storedRun();
+        $run['created_count']              = 2;
+        $run['result_json']['commits']     = [['created' => 2, 'committed_at' => '2026-11-29 10:00:00']];
+        $this->runs->method('find')->willReturn($run);
+        $this->ynab->method('createTransactions')->willReturn(['transaction_ids' => ['x'], 'duplicate_import_ids' => []]);
+
+        $this->runs->expects($this->once())->method('update')
+            ->with(5, $this->callback(static fn (array $d) => $d['created_count'] === 3
+                && count($d['result_json']['commits']) === 2
+                && $d['result_json']['commits'][1]['created'] === 1
+                && ! isset($d['result_json']['commit'])))
+            ->willReturn(true);
+
+        $this->service->commit(5, [2]);
+    }
+
+    public function testRefreshUnknownRun(): void
+    {
+        $this->runs->method('find')->willReturn(null);
+        $this->expectException(\InvalidArgumentException::class);
+
+        $this->service->refresh(99);
     }
 
     public function testCommitTwiceIsRejected(): void

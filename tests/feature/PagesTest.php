@@ -74,6 +74,8 @@ final class PagesTest extends CIUnitTestCase
                 ],
                 'ynab_only' => [$tx('t2', '2026-11-15', -9990)],
                 'warnings'  => ['Riga 9 ignorata: data mancante'],
+                'refreshed_at' => '2026-11-29 18:30:00',
+                'commits'   => [['created' => 1, 'transaction_ids' => ['c1'], 'duplicate_import_ids' => [], 'skipped' => [], 'moved' => 0, 'moved_ids' => [], 'move_failed_ids' => [], 'committed_at' => '2026-11-28 09:00:00']],
                 'summary'   => ['rows' => 4, 'matched' => 1, 'to_move' => 1, 'missing' => 2, 'ynab_only' => 1],
             ],
         ];
@@ -105,6 +107,10 @@ final class PagesTest extends CIUnitTestCase
         $r->assertSee('name="move[]" value="3"');
         $r->assertSee('Conferma su YNAB i selezionati');
         $r->assertSee('ctrl 07/11/2026');
+        $r->assertSee('Ricontrolla su YNAB');
+        $r->assertSee('import/9/refresh');
+        $r->assertSee('ultimo controllo: 29/11/2026 18:30');
+        $r->assertSee('Conferma del 2026-11-28 09:00:00');
     }
 
     public function testUnknownRunIs404(): void
@@ -145,6 +151,11 @@ final class PagesTest extends CIUnitTestCase
     public function testApiPostRequiresCustomHeader(): void
     {
         $this->withBodyFormat('json')->post('api/import/9/commit', ['rows' => [1]])->assertStatus(403);
+    }
+
+    public function testApiRefreshRequiresCustomHeader(): void
+    {
+        $this->post('api/import/9/refresh')->assertStatus(403);
     }
 
     public function testHtmlPostRequiresCsrfToken(): void
