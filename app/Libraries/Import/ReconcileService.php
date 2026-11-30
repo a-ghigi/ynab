@@ -179,13 +179,16 @@ class ReconcileService
     /**
      * Applies the user's choices of a run on YNAB:
      *  - moves the selected holding-account transactions to the target account (only account_id changes);
+     *    (an uncleared one is also marked cleared, since the bank statement confirms it);
+     *  - marks as cleared the selected uncleared transactions already matched in the target account;
      *  - creates the selected missing rows.
-     * Both steps are idempotent, so a retry after a partial failure is safe.
+     * Every step is idempotent, so a retry after a partial failure is safe.
      *
-     * @param list<int> $rowIndexes  missing rows to create (StatementRow::$index)
-     * @param list<int> $moveIndexes rows whose matched holding-account transaction must be moved
+     * @param list<int> $rowIndexes   missing rows to create (StatementRow::$index)
+     * @param list<int> $moveIndexes  rows whose matched holding-account transaction must be moved
+     * @param list<int> $clearIndexes rows whose matched (uncleared) transaction must be marked cleared
      */
-    public function commit(int $runId, array $rowIndexes, array $moveIndexes = []): array
+    public function commit(int $runId, array $rowIndexes, array $moveIndexes = [], array $clearIndexes = []): array
     {
         $run = $this->runs->find($runId);
         if ($run === null) {
@@ -216,33 +219,33 @@ class ReconcileService
         $moves       = [];
         foreach ($run['result_json']['to_move'] ?? [] as $move) {
             if (isset($wantedMoves[$move['row']['index']])) {
-                $moves[] = ['id' => $move['ynab']['id'], 'account_id' => $run['account_id']];
-            }
-        }
-
-        if ($payload === [] && $moves === []) {
-            throw new InvalidArgumentException('Nessun movimento selezionato da inserire o spostare');
-        }
-
-        // 1. moves: PATCH only id + account_id, then check YNAB really moved them
-        $movedIds   = [];
-        $moveFailed = [];
-        foreach (array_chunk($moves, max(1, $this->config->bulkChunkSize)) as $chunk) {
-            $data    = $this->ynab->updateTransactions($run['plan_id'], $chunk);
-            $saved   = [];
-            foreach ($data['transactions'] ?? [] as $tx) {
-                $saved[$tx['id']] = $tx['account_id'] ?? null;
-            }
-            foreach ($chunk as $m) {
-                if (($saved[$m['id']] ?? null) === $run['account_id']) {
-                    $movedIds[] = $m['id'];
-                } else {
-                    $moveFailed[] = $m['id'];
+                $patch = ['id' => $move['ynab']['id'], 'account_id' => $run['account_id']];
+                if (self::isUncleared($move['ynab'])) {
+                    $patch['cleared'] = self::CLEARED;
                 }
+                $moves[] = $patch;
             }
         }
 
-        // 2. creations
+        $wantedClears = array_flip(array_map('intval', $clearIndexes));
+        $clears       = [];
+        foreach ($run['result_json']['matched'] ?? [] as $match) {
+            if (isset($wantedClears[$match['row']['index']]) && self::isUncleared($match['ynab'])) {
+                $clears[] = ['id' => $match['ynab']['id'], 'cleared' => self::CLEARED];
+            }
+        }
+
+        if ($payload === [] && $moves === [] && $clears === []) {
+            throw new InvalidArgumentException('Nessun movimento selezionato da inserire, spostare o marcare cleared');
+        }
+
+        // 1. moves: PATCH only id + account_id (+ cleared), then check YNAB really moved them
+        [$movedIds, $moveFailed] = $this->patch($run['plan_id'], $moves, 'account_id');
+
+        // 2. clears: PATCH only id + cleared, then check the new status
+        [$clearedIds, $clearFailed] = $this->patch($run['plan_id'], $clears, 'cleared');
+
+        // 3. creations
         $ids        = [];
         $duplicates = [];
         foreach (array_chunk($payload, max(1, $this->config->bulkChunkSize)) as $chunk) {
@@ -259,6 +262,9 @@ class ReconcileService
             'moved'                => count($movedIds),
             'moved_ids'            => $movedIds,
             'move_failed_ids'      => $moveFailed,
+            'cleared'              => count($clearedIds),
+            'cleared_ids'          => $clearedIds,
+            'clear_failed_ids'     => $clearFailed,
             'committed_at'         => date('Y-m-d H:i:s'),
         ];
 
@@ -274,6 +280,45 @@ class ReconcileService
         ]);
 
         return $commit;
+    }
+
+    /** YNAB cleared status set on statement-confirmed transactions. */
+    public const CLEARED = 'cleared';
+
+    /** True for a YNAB transaction (summary) not yet cleared nor reconciled. */
+    public static function isUncleared(array $tx): bool
+    {
+        return ($tx['cleared'] ?? null) === 'uncleared';
+    }
+
+    /**
+     * Bulk partial update; a transaction counts as updated only if YNAB returns it
+     * with the requested value of $checkField.
+     *
+     * @param list<array> $updates each with `id` and the fields to change
+     *
+     * @return array{0: list<string>, 1: list<string>} [updated ids, failed ids]
+     */
+    private function patch(string $planId, array $updates, string $checkField): array
+    {
+        $ok     = [];
+        $failed = [];
+        foreach (array_chunk($updates, max(1, $this->config->bulkChunkSize)) as $chunk) {
+            $data  = $this->ynab->updateTransactions($planId, $chunk);
+            $saved = [];
+            foreach ($data['transactions'] ?? [] as $tx) {
+                $saved[$tx['id']] = $tx[$checkField] ?? null;
+            }
+            foreach ($chunk as $u) {
+                if (($saved[$u['id']] ?? null) === $u[$checkField]) {
+                    $ok[] = $u['id'];
+                } else {
+                    $failed[] = $u['id'];
+                }
+            }
+        }
+
+        return [$ok, $failed];
     }
 
     public function toYnabTransaction(array $row, string $accountId): array

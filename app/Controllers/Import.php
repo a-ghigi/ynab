@@ -98,9 +98,10 @@ class Import extends BaseController
     {
         $rows  = (array) ($this->request->getPost('rows') ?? []);
         $moves = (array) ($this->request->getPost('move') ?? []);
+        $clears = (array) ($this->request->getPost('clear') ?? []);
 
         try {
-            $commit = service('reconcile')->commit($id, array_map('intval', $rows), array_map('intval', $moves));
+            $commit = service('reconcile')->commit($id, array_map('intval', $rows), array_map('intval', $moves), array_map('intval', $clears));
         } catch (InvalidArgumentException|DomainException|YnabException $e) {
             return redirect()->to('import/' . $id)->with('error', $e->getMessage());
         }
@@ -111,6 +112,12 @@ class Import extends BaseController
         }
         if ($commit['move_failed_ids'] !== []) {
             $msg .= ' ATTENZIONE: ' . count($commit['move_failed_ids']) . ' movimenti non risultano spostati da YNAB, controllali a mano.';
+        }
+        if ($commit['cleared'] > 0) {
+            $msg .= " Marcati cleared {$commit['cleared']} movimenti già presenti.";
+        }
+        if ($commit['clear_failed_ids'] !== []) {
+            $msg .= ' ATTENZIONE: ' . count($commit['clear_failed_ids']) . ' movimenti non risultano marcati cleared da YNAB, controllali a mano.';
         }
         if ($commit['duplicate_import_ids'] !== []) {
             $msg .= ' ' . count($commit['duplicate_import_ids']) . ' già presenti (import_id duplicato) e ignorati.';

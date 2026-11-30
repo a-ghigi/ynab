@@ -68,13 +68,13 @@ class Import extends BaseApiController
         return $this->handle(fn () => $this->respond(['run' => $this->present(service('reconcile')->refresh($id))]));
     }
 
-    /** POST /api/import/{id}/commit  JSON {"rows": [index, ...], "move": [index, ...]} */
+    /** POST /api/import/{id}/commit  JSON {"rows": [index, ...], "move": [index, ...], "clear": [index, ...]} */
     public function commit(int $id)
     {
         $json  = $this->request->getJSON(true);
         $list  = static fn (string $k): array => is_array($json) && isset($json[$k]) && is_array($json[$k]) ? array_map('intval', $json[$k]) : [];
 
-        return $this->handle(fn () => $this->respond(['commit' => service('reconcile')->commit($id, $list('rows'), $list('move'))]));
+        return $this->handle(fn () => $this->respond(['commit' => service('reconcile')->commit($id, $list('rows'), $list('move'), $list('clear'))]));
     }
 
     private function present(array $run): array

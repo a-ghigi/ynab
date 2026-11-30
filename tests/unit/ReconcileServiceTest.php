@@ -275,6 +275,44 @@ final class ReconcileServiceTest extends CIUnitTestCase
         $this->assertSame(1, $commit['created']);
     }
 
+    public function testCommitMarksSelectedUnclearedMatchesAsCleared(): void
+    {
+        $run = $this->runWithMoves();
+        $run['result_json']['to_move'][0]['ynab']['cleared'] = 'uncleared';
+        $run['result_json']['matched'] = [
+            ['row' => ['index' => 20], 'ynab' => ['id' => 'm1', 'cleared' => 'uncleared']],
+            ['row' => ['index' => 21], 'ynab' => ['id' => 'm2', 'cleared' => 'uncleared']],
+            ['row' => ['index' => 22], 'ynab' => ['id' => 'm3', 'cleared' => 'reconciled']],   // never touched
+            ['row' => ['index' => 23], 'ynab' => ['id' => 'm4', 'cleared' => 'uncleared']],    // not selected
+        ];
+        $this->runs->method('find')->willReturn($run);
+        $this->runs->method('update')->willReturn(true);
+        $this->ynab->expects($this->never())->method('createTransactions');
+
+        $sent = [];
+        $this->ynab->expects($this->exactly(2))->method('updateTransactions')
+            ->willReturnCallback(static function (string $plan, array $txs) use (&$sent) {
+                $sent[] = $txs;
+                $back = array_map(static fn ($t) => $t + ['cleared' => 'cleared', 'account_id' => self::ACCOUNT], $txs);
+                if ($txs[0]['id'] === 'm1') {
+                    $back[1]['cleared'] = 'uncleared';     // YNAB did not change m2
+                }
+
+                return ['transactions' => $back];
+            });
+
+        $commit = $this->service->commit(5, [], [10], [20, 21, 22]);
+
+        $this->assertSame([
+            [['id' => 'sw1', 'account_id' => self::ACCOUNT, 'cleared' => 'cleared']],   // moved uncleared → also cleared
+            [['id' => 'm1', 'cleared' => 'cleared'], ['id' => 'm2', 'cleared' => 'cleared']],
+        ], $sent);
+        $this->assertSame(1, $commit['moved']);
+        $this->assertSame(1, $commit['cleared']);
+        $this->assertSame(['m1'], $commit['cleared_ids']);
+        $this->assertSame(['m2'], $commit['clear_failed_ids']);
+    }
+
     public function testEmptyPayeeIsSentAsNull(): void
     {
         $tx = $this->service->toYnabTransaction(

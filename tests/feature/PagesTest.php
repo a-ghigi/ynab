@@ -66,7 +66,10 @@ final class PagesTest extends CIUnitTestCase
             'filename' => 'conto.csv', 'date_from' => '2026-11-03', 'date_to' => '2026-11-28', 'tolerance_days' => 3,
             'status' => 'analyzed', 'created_count' => 0, 'rows_json' => [],
             'result_json' => [
-                'matched'   => [['row' => $row(0, '2026-11-03', -45300, 'ESSELUNGA'), 'ynab' => $tx('t1', '2026-11-04', -45300), 'date_diff' => 1, 'method' => 'amount_date']],
+                'matched'   => [
+                    ['row' => $row(0, '2026-11-03', -45300, 'ESSELUNGA'), 'ynab' => $tx('t1', '2026-11-04', -45300), 'date_diff' => 1, 'method' => 'amount_date'],
+                    ['row' => $row(4, '2026-11-02', -800, 'BAR'), 'ynab' => ['cleared' => 'uncleared'] + $tx('t3', '2026-11-02', -800), 'date_diff' => 0, 'method' => 'amount_date'],
+                ],
                 'to_move'   => [['row' => $row(3, '2026-11-08', -2500, 'PIZZERIA DA MARIO'), 'ynab' => ['flag_color' => 'red'] + $tx('sw1', '2026-11-09', -2500), 'date_diff' => 1]],
                 'missing'   => [
                     ['row' => ['check_date' => '2026-11-07'] + $row(1, '2026-11-05', 1250000, 'BONIFICO <script>'), 'insertable' => true, 'reason' => null],
@@ -76,7 +79,7 @@ final class PagesTest extends CIUnitTestCase
                 'warnings'  => ['Riga 9 ignorata: data mancante'],
                 'refreshed_at' => '2026-11-29 18:30:00',
                 'commits'   => [['created' => 1, 'transaction_ids' => ['c1'], 'duplicate_import_ids' => [], 'skipped' => [], 'moved' => 0, 'moved_ids' => [], 'move_failed_ids' => [], 'committed_at' => '2026-11-28 09:00:00']],
-                'summary'   => ['rows' => 4, 'matched' => 1, 'to_move' => 1, 'missing' => 2, 'ynab_only' => 1],
+                'summary'   => ['rows' => 5, 'matched' => 2, 'to_move' => 1, 'missing' => 2, 'ynab_only' => 1],
             ],
         ];
     }
@@ -111,6 +114,10 @@ final class PagesTest extends CIUnitTestCase
         $r->assertSee('import/9/refresh');
         $r->assertSee('ultimo controllo: 29/11/2026 18:30');
         $r->assertSee('Conferma del 2026-11-28 09:00:00');
+        // only the uncleared matched transaction can be marked cleared, through the commit form
+        $r->assertSee('1 da marcare cleared');
+        $r->assertSee('form="commit-form" name="clear[]" value="4"');
+        $r->assertDontSee('name="clear[]" value="0"');
     }
 
     public function testUnknownRunIs404(): void
