@@ -4,6 +4,8 @@ $result    = $run['result_json'];
 $summary   = $result['summary'];
 $committed = $run['status'] === 'committed';
 $commit    = $result['commit'] ?? null;
+// also for runs analyzed with an older ordering
+$result    = \App\Libraries\Import\TransactionMatcher::sortResult($result);
 $insertableCount = count(array_filter($result['missing'], static fn ($m) => $m['insertable']));
 $toMove    = $result['to_move'] ?? [];   // runs analyzed before the holding-account feature have no key
 $holding   = $run['holding_account_name'] ?? null;

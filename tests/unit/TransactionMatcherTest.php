@@ -220,10 +220,41 @@ final class TransactionMatcherTest extends CIUnitTestCase
         $this->assertSame(0, $r['matched'][0]['date_diff']);
     }
 
+    public function testAllSectionsAreSortedNewestFirstLikeTheFile(): void
+    {
+        $rows = [
+            $this->row(0, '2026-11-05', -1),
+            $this->row(1, '2026-11-20', -2),
+            $this->row(2, '2026-11-12', -3),
+            $this->row(3, '2026-11-12', -4),
+            $this->row(4, '2026-11-06', -10),   // matched
+            $this->row(5, '2026-11-18', -11),   // matched
+            $this->row(6, '2026-11-07', -20),   // to move
+            $this->row(7, '2026-11-19', -21),   // to move
+        ];
+        $ynab = [
+            $this->tx('m4', '2026-11-06', -10), $this->tx('m5', '2026-11-18', -11),
+            $this->tx('o1', '2026-11-08', -99), $this->tx('o2', '2026-11-15', -98),
+        ];
+        $holding = [
+            $this->tx('h6', '2026-11-07', -20, ['flag_color' => 'red']),
+            $this->tx('h7', '2026-11-19', -21, ['flag_color' => 'red']),
+        ];
+
+        $r = $this->matcher->match($rows, $ynab, 0, '2026-11-29', $holding);
+
+        $index = static fn (array $section) => array_map(static fn ($m) => $m['row']['index'], $section);
+        $this->assertSame([1, 2, 3, 0], $index($r['missing']));   // same date: file order
+        $this->assertSame([5, 4], $index($r['matched']));
+        $this->assertSame([7, 6], $index($r['to_move']));
+        $this->assertSame(['o2', 'o1'], array_column($r['ynab_only'], 'id'));
+    }
+
     public function testFutureRowsAreNotInsertable(): void
     {
         $r = $this->doMatch([$this->row(0, '2026-12-05', -1000), $this->row(1, '2026-11-29', -1000)], []);
 
+        // newest first: the future 05/12, then 29/11 (today)
         $this->assertFalse($r['missing'][0]['insertable']);
         $this->assertNotNull($r['missing'][0]['reason']);
         $this->assertTrue($r['missing'][1]['insertable']);

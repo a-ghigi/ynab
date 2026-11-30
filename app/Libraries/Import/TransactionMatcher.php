@@ -111,7 +111,24 @@ class TransactionMatcher
                     $result['ynab_only'][] = $this->summarize($tx);
                 }
             }
-            usort($result['ynab_only'], static fn ($a, $b) => [$a['date'], $a['amount']] <=> [$b['date'], $b['amount']]);
+        }
+
+        return self::sortResult($result);
+    }
+
+    /**
+     * Every section newest first, like bank exports; same date → file order.
+     * Public so the report can also sort runs analyzed with an older ordering.
+     */
+    public static function sortResult(array $result): array
+    {
+        foreach (['matched', 'to_move', 'missing'] as $section) {
+            if (isset($result[$section])) {
+                usort($result[$section], static fn ($a, $b) => self::rowOrder($a['row'], $b['row']));
+            }
+        }
+        if (isset($result['ynab_only'])) {
+            usort($result['ynab_only'], static fn ($a, $b) => [$b['date'], $a['amount']] <=> [$a['date'], $b['amount']]);
         }
 
         return $result;
@@ -186,6 +203,12 @@ class TransactionMatcher
             'is_transfer' => ! empty($tx['transfer_account_id']),
             'flag_color'  => $tx['flag_color'] ?? null,
         ];
+    }
+
+    /** Descending date, then position in the file. Rows as arrays (StatementRow::toArray()). */
+    public static function rowOrder(array $a, array $b): int
+    {
+        return [$b['date'], $a['line']] <=> [$a['date'], $b['line']];
     }
 
     /** Smallest distance between the transaction date and any of the row's dates. */
