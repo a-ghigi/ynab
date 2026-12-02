@@ -9,7 +9,7 @@
     <tbody>
     <?php foreach ($runs as $r): ?>
         <tr>
-            <td><a href="<?= site_url('import/' . $r['id']) ?>"><?= $r['id'] ?></a></td>
+            <td><a href="<?= site_url((($r['source'] ?? 'file') === 'splitwise' ? 'splitwise/' : 'import/') . $r['id']) ?>"><?= $r['id'] ?></a></td>
             <td class="date"><?= esc($r['created_at']) ?></td>
             <td><?= esc($r['filename']) ?></td>
             <td><?= esc($r['profile_name'] ?? '—') ?></td>

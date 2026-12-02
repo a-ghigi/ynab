@@ -82,6 +82,9 @@
 # ynab.defaultCleared = cleared
 # ynab.defaultApproved = false
 
+# Splitwise API key: secure.splitwise.com/apps → register your application → API key
+# splitwise.apiKey = 
+
 # database.default.hostname = localhost
 # database.default.database = ynab
 # database.default.username = ynab

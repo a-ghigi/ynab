@@ -35,8 +35,9 @@ final class PagesTest extends CIUnitTestCase
         $profiles->method('find')->willReturnCallback(fn ($id) => $id === 1 ? $this->profile : null);
         Factories::injectMock('models', ImportProfileModel::class, $profiles);
 
-        $runs = $this->getMockBuilder(ImportRunModel::class)->disableOriginalConstructor()->onlyMethods(['find', 'listRecent'])->getMock();
-        $runs->method('find')->willReturnCallback(fn ($id) => $id === 9 ? $this->sampleRun() : null);
+        $runs = $this->getMockBuilder(ImportRunModel::class)->disableOriginalConstructor()->onlyMethods(['find', 'listRecent', 'lastCreatedAt'])->getMock();
+        $runs->method('lastCreatedAt')->willReturn('2026-11-25');
+        $runs->method('find')->willReturnCallback(fn ($id) => match ($id) { 9 => $this->sampleRun(), 10 => $this->splitwiseRun(), default => null });
         $runs->method('listRecent')->willReturn([[
             'id' => 9, 'filename' => 'conto.csv', 'account_name' => 'Conto', 'date_from' => '2026-11-03', 'date_to' => '2026-11-28',
             'status' => 'analyzed', 'created_count' => 0, 'created_at' => '2026-11-29 10:00:00', 'profile_name' => 'Banca',
@@ -83,6 +84,87 @@ final class PagesTest extends CIUnitTestCase
                 'summary'   => ['rows' => 6, 'matched' => 3, 'to_move' => 1, 'missing' => 2, 'ynab_only' => 1],
             ],
         ];
+    }
+
+    private function splitwiseRun(): array
+    {
+        $memo = 'Splitwise (4810) - Angelo,Michela - Pagato: 23.2,0.0 - Dovuto: 13.7,9.5';
+
+        return [
+            'id' => 10, 'source' => 'splitwise', 'profile_id' => null, 'plan_id' => self::PLAN, 'account_id' => 'a', 'account_name' => 'Conto',
+            'holding_account_id' => 'sw', 'holding_account_name' => 'Splitwise', 'filename' => 'Splitwise: Casa',
+            'date_from' => '2026-11-01', 'date_to' => '2026-11-28', 'tolerance_days' => 0, 'status' => 'analyzed', 'created_count' => 0, 'rows_json' => [],
+            'result_json' => [
+                'missing' => [[
+                    'group' => 'Casa', 'expense_id' => 4810, 'date' => '2026-11-28', 'description' => 'Super <b>', 'memo' => $memo, 'kind' => 'split',
+                    'cost' => 23200, 'paid' => 23200, 'owed' => 13700, 'insertable' => true, 'reason' => null,
+                    'transactions' => [['account_id' => 'a', 'date' => '2026-11-28', 'amount' => -23200, 'payee_name' => 'Super <b>', 'memo' => $memo, 'flag_color' => 'red', 'import_id' => 'SW:4810',
+                        'subtransactions' => [['amount' => -13700, 'memo' => $memo, 'category_id' => null], ['amount' => -9500, 'memo' => $memo, 'payee_id' => 'p']]]],
+                ]],
+                'present' => [[
+                    'group' => 'Casa', 'expense_id' => 4811, 'date' => '2026-11-20', 'description' => 'Cena', 'memo' => '', 'kind' => 'sw', 'cost' => 40000, 'paid' => 0, 'owed' => 20000,
+                    'transactions' => [], 'ynab' => [['id' => 'y', 'account_id' => 'cash', 'account_name' => 'Contante', 'date' => '2026-11-20', 'amount' => -20000, 'payee_name' => 'Cena', 'memo' => null]],
+                ]],
+                'warnings' => ['Spesa 1 in USD ignorata'], 'commits' => [],
+                'summary' => ['expenses' => 2, 'missing' => 1, 'present' => 1],
+            ],
+        ];
+    }
+
+    public function testSplitwiseReport(): void
+    {
+        $r = $this->get('splitwise/10');
+        $r->assertOK();
+        $r->assertSee('Super &lt;b&gt;');
+        $r->assertDontSee('Super <b>');
+        $r->assertSee('name="expenses[]" value="4810"');
+        $r->assertSee('-23,20');
+        $r->assertSee('trasferimento a Splitwise');
+        $r->assertSee('Spesa 1 in USD ignorata');
+        $r->assertSee('Contante: <span class="neg">-20,00</span>');
+    }
+
+    public function testSplitwisePagesAskForApiKeyWhenMissing(): void
+    {
+        $splitwise = $this->createMock(\App\Libraries\Splitwise\SplitwiseClient::class);
+        $splitwise->method('isConfigured')->willReturn(false);
+        $splitwise->expects($this->never())->method('getGroups');
+        Services::injectMock('splitwise', $splitwise);
+
+        foreach (['splitwise', 'splitwise/settings'] as $url) {
+            $r = $this->get($url);
+            $r->assertOK();
+            $r->assertSee('API key mancante');
+            $r->assertSee('https://secure.splitwise.com/apps');
+            $r->assertSee('splitwise.apiKey = ');
+            $r->assertDontSee('name="group_ids[]"');
+            $r->assertDontSee('name="since"');
+        }
+    }
+
+    public function testSplitwiseFormProposesLastRunDate(): void
+    {
+        $splitwise = $this->createMock(\App\Libraries\Splitwise\SplitwiseClient::class);
+        $splitwise->method('isConfigured')->willReturn(true);
+        $splitwise->method('getGroups')->willReturn([['id' => 7, 'name' => 'Casa', 'members' => []]]);
+        Services::injectMock('splitwise', $splitwise);
+
+        $settings = $this->getMockBuilder(\App\Models\SplitwiseSettingsModel::class)->disableOriginalConstructor()->onlyMethods(['current'])->getMock();
+        $settings->method('current')->willReturn(['plan_id' => self::PLAN, 'src_account_id' => 'a', 'sw_account_id' => 'a', 'group_ids' => [7]]);
+        Factories::injectMock('models', \App\Models\SplitwiseSettingsModel::class, $settings);
+
+        $r = $this->get('splitwise');
+        $r->assertOK();
+        $r->assertSee('Spese create o modificate dal giorno');
+        $r->assertSee('name="since" value="2026-11-25"');
+        $r->assertSee('Casa');
+    }
+
+    public function testFileReportRedirectsSplitwiseRuns(): void
+    {
+        $this->get('import/10')->assertRedirectTo('splitwise/10');
+        $this->expectException(\CodeIgniter\Exceptions\PageNotFoundException::class);
+        $this->get('splitwise/9');
     }
 
     public function testImportForm(): void
@@ -149,6 +231,23 @@ final class PagesTest extends CIUnitTestCase
         $this->get('api/plans')->assertJSONFragment(['plans' => [['id' => self::PLAN, 'name' => 'Casa', 'last_modified_on' => null]]]);
         $accounts = json_decode($this->get('api/plans/' . self::PLAN . '/accounts')->getJSON(), true)['accounts'];
         $this->assertSame('Conto', $accounts[0]['name']);
+    }
+
+    public function testApiAccountsRefreshDropsCache(): void
+    {
+        $ynab = $this->createMock(YnabClient::class);
+        $ynab->expects($this->once())->method('forgetAccounts')->with(self::PLAN);
+        $ynab->method('getAccounts')->willReturn([['id' => 'n', 'name' => 'Da assegnare', 'type' => 'cash', 'closed' => false, 'balance' => 0]]);
+        Services::injectMock('ynab', $ynab);
+
+        $accounts = json_decode($this->get('api/plans/' . self::PLAN . '/accounts?refresh=1')->getJSON(), true)['accounts'];
+        $this->assertSame('Da assegnare', $accounts[0]['name']);
+    }
+
+    public function testFormsHaveRefreshAccountsLink(): void
+    {
+        $this->get('import')->assertSee('data-refresh-accounts data-plan="plan" data-accounts="account,holding"');
+        $this->get('profiles/new')->assertSee('data-refresh-accounts');
     }
 
     public function testApiShowRunFlattensResult(): void

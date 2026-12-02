@@ -11,6 +11,12 @@ class Plans extends BaseApiController
 
     public function accounts(string $planId)
     {
-        return $this->handle(fn () => $this->respond(['accounts' => service('ynab')->getAccounts($planId)]));
+        return $this->handle(function () use ($planId) {
+            if ($this->request->getGet('refresh')) {
+                service('ynab')->forgetAccounts($planId);
+            }
+
+            return $this->respond(['accounts' => service('ynab')->getAccounts($planId)]);
+        });
     }
 }

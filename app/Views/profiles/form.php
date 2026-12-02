@@ -100,7 +100,7 @@ $chk = static fn (string $f) => (old($f) !== null ? (bool) old($f) : ! empty($pr
                     <option value="" <?= $sel('thousands_sep', '') ?>>Nessuno</option>
                 </select>
             </label>
-            <label style="margin-top:2.2em"><input type="checkbox" name="invert_sign" value="1" <?= $chk('invert_sign') ?>> Inverti segno <small>(es. carte con spese positive)</small></label>
+            <label style="margin-top:2.2em"><input type="checkbox" name="invert_sign" value="1" <?= $chk('invert_sign') ?>> Inverti segno <span class="muted">(es. carte con spese positive)</span></label>
         </div>
     </fieldset>
 
@@ -114,6 +114,7 @@ $chk = static fn (string $f) => (old($f) !== null ? (bool) old($f) : ! empty($pr
                         <option value="<?= esc($plan['id'], 'attr') ?>" <?= $sel('default_plan_id', $plan['id']) ?>><?= esc($plan['name']) ?></option>
                     <?php endforeach ?>
                 </select>
+                <a href="#" data-refresh-accounts data-plan="plan" data-accounts="account,holding"><small>↻ Aggiorna conti da YNAB</small></a>
             </label>
             <label>Account
                 <select name="default_account_id" id="account" data-selected="<?= esc((string) $v('default_account_id'), 'attr') ?>"><option value="">—</option></select>

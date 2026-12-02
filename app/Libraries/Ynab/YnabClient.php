@@ -52,7 +52,7 @@ class YnabClient
     {
         $this->assertId($planId);
 
-        return $this->cached('ynab_accounts_' . $planId, function () use ($planId): array {
+        return $this->cached('ynab_accounts_v2_' . $planId, function () use ($planId): array {
             $data = $this->request('GET', "plans/{$planId}/accounts");
 
             $accounts = array_values(array_filter(
@@ -66,8 +66,17 @@ class YnabClient
                 'type'    => $a['type'] ?? null,
                 'closed'  => (bool) ($a['closed'] ?? false),
                 'balance' => (int) ($a['balance'] ?? 0),
+                // payee to use for a transfer to this account
+                'transfer_payee_id' => $a['transfer_payee_id'] ?? null,
             ], $accounts);
         });
+    }
+
+    /** Drops the cached accounts of a plan, e.g. after creating an account on YNAB. */
+    public function forgetAccounts(string $planId): void
+    {
+        $this->assertId($planId);
+        $this->cache?->delete('ynab_accounts_v2_' . $planId);
     }
 
     public function findAccount(string $planId, string $accountId): ?array
@@ -97,6 +106,20 @@ class YnabClient
         }
 
         $data = $this->request('GET', "plans/{$planId}/accounts/{$accountId}/transactions", ['query' => $query]);
+
+        return $data['transactions'] ?? [];
+    }
+
+    /**
+     * Transactions of every account of the plan from $sinceDate (Y-m-d). Never cached.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function getPlanTransactions(string $planId, string $sinceDate): array
+    {
+        $this->assertId($planId);
+
+        $data = $this->request('GET', "plans/{$planId}/transactions", ['query' => ['since_date' => $sinceDate]]);
 
         return $data['transactions'] ?? [];
     }

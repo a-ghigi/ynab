@@ -62,6 +62,23 @@ final class YnabClientTest extends CIUnitTestCase
         $this->assertSame('{"transactions":[{"amount":-1000}]}', $this->http->curl_options[CURLOPT_POSTFIELDS]);
     }
 
+    public function testGetPlanTransactionsReadsEveryAccount(): void
+    {
+        $client = $this->client(self::http(200, ['data' => ['transactions' => [['id' => 't1']], 'server_knowledge' => 1]]));
+
+        $this->assertSame([['id' => 't1']], $client->getPlanTransactions(self::PLAN, '2026-11-01'));
+        $this->assertSame('https://api.ynab.com/v1/plans/' . self::PLAN . '/transactions?since_date=2026-11-01', $this->http->curl_options[CURLOPT_URL]);
+    }
+
+    public function testForgetAccountsDropsThePlanCache(): void
+    {
+        $cache = $this->createMock(\CodeIgniter\Cache\CacheInterface::class);
+        $cache->expects($this->once())->method('delete')->with('ynab_accounts_v2_' . self::PLAN);
+
+        $http = new MockCURLRequest(new App(), new URI(), new Response(new App()));
+        (new YnabClient($http, new Ynab(), $cache))->forgetAccounts(self::PLAN);
+    }
+
     public function testAccountsExcludeDeleted(): void
     {
         $client = $this->client(self::http(200, ['data' => ['accounts' => [

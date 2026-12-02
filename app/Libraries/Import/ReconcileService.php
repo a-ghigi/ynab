@@ -109,6 +109,9 @@ class ReconcileService
         if ($run === null) {
             throw new InvalidArgumentException('Import non trovato');
         }
+        if (($run['source'] ?? ImportRunModel::SOURCE_FILE) !== ImportRunModel::SOURCE_FILE) {
+            throw new InvalidArgumentException('Import Splitwise: va gestito dalla pagina Splitwise');
+        }
 
         $rows = array_map(static fn (array $r) => StatementRow::fromArray($r), $run['rows_json'] ?? []);
         if ($rows === []) {
@@ -193,6 +196,9 @@ class ReconcileService
         $run = $this->runs->find($runId);
         if ($run === null) {
             throw new InvalidArgumentException('Import non trovato');
+        }
+        if (($run['source'] ?? ImportRunModel::SOURCE_FILE) !== ImportRunModel::SOURCE_FILE) {
+            throw new InvalidArgumentException('Import Splitwise: va gestito dalla pagina Splitwise');
         }
         if ($run['status'] !== ImportRunModel::STATUS_ANALYZED) {
             throw new DomainException('Questo import è già stato confermato: rieseguire l\'analisi del file');

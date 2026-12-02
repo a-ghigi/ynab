@@ -76,6 +76,9 @@ class Import extends BaseController
         if ($run === null) {
             throw PageNotFoundException::forPageNotFound();
         }
+        if (($run['source'] ?? ImportRunModel::SOURCE_FILE) === ImportRunModel::SOURCE_SPLITWISE) {
+            return redirect()->to('splitwise/' . $id);
+        }
 
         return view('import/report', ['run' => $run]);
     }

@@ -32,6 +32,27 @@ Il token si crea in YNAB → *Account Settings* → *Developer Settings* → *Pe
 - Le righe con data futura non sono inseribili, perché YNAB non le accetta.
 - *Solo su YNAB* elenca le transazioni non abbinate con data tra la prima e l'ultima del file. Sono solo segnalate, l'app non le elimina.
 
+## Splitwise
+
+Importa su YNAB le spese dei gruppi [Splitwise](https://www.splitwise.com) scelti, con le [API v3.0](https://dev.splitwise.com/).
+
+1. Crea un'app su [secure.splitwise.com/apps](https://secure.splitwise.com/apps) e metti la sua API key in `.env` (`splitwise.apiKey = ...`).
+2. In **Splitwise → modifica** scegli il plan, il *conto sorgente* (da cui paghi), il *conto Splitwise* (crediti e debiti verso gli altri) e i gruppi.
+3. In **Splitwise** scegli da che giorno leggere le spese e analizza. Il giorno si riferisce a quando la spesa è stata inserita o modificata su Splitwise, non alla sua data, così non si perdono le spese inserite in ritardo. Di default è il giorno dell'ultima analisi. Il report mostra le spese *da creare* (con checkbox) e quelle *già su YNAB*. Conferma per crearle.
+
+Ogni spesa diventa uno o più movimenti con data della spesa (fuso Europe/Rome), beneficiario uguale alla descrizione Splitwise, **flag rosso** e memo `Splitwise (id) - Io,Altro - Pagato: io,altri - Dovuto: io,altri`. Il secondo nome è quello dell'altro membro se il gruppo ne ha due, altrimenti `altri`. Con P = quanto ho pagato e Q = la mia quota:
+
+| Caso | Movimenti |
+|---|---|
+| P = Q | una riga sul conto sorgente, −P |
+| P > Q > 0 | una riga sul conto sorgente, −P, divisa in −Q (senza categoria) e −(P−Q) trasferito al conto Splitwise |
+| P > Q = 0 | un trasferimento di −P dal conto sorgente al conto Splitwise |
+| 0 < P < Q | −P sul conto sorgente e −(Q−P) sul conto Splitwise |
+| P = 0 | −Q sul conto Splitwise |
+| rimborso | trasferimento fra conto Splitwise e conto sorgente (+ se ricevuto, − se pagato) |
+
+Le spese cancellate, quelle che non ti coinvolgono e quelle in una valuta diversa da EUR vengono ignorate. Una spesa risulta *già su YNAB* se una transazione del plan, su qualunque conto, ha `import_id` `SW:{id}` o `Splitwise ({id})` nel memo (anche di uno split). Non c'è match per importo e data, quindi le spese registrate senza l'id Splitwise (a mano o dall'import dell'estratto conto) vengono create di nuovo.
+
 ## API JSON
 
 Gli stessi servizi sono esposti sotto `/api` (pensati per un futuro frontend React):

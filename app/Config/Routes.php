@@ -22,6 +22,14 @@ $routes->post('profiles/(:num)/test', 'Profiles::test/$1');
 
 $routes->get('runs', 'Runs::index');
 
+$routes->get('splitwise', 'Splitwise::index');
+$routes->get('splitwise/settings', 'Splitwise::settings');
+$routes->post('splitwise/settings', 'Splitwise::saveSettings');
+$routes->post('splitwise/analyze', 'Splitwise::analyze');
+$routes->get('splitwise/(:num)', 'Splitwise::show/$1');
+$routes->post('splitwise/(:num)/commit', 'Splitwise::commit/$1');
+$routes->post('splitwise/(:num)/refresh', 'Splitwise::refresh/$1');
+
 // JSON API (future React frontend)
 $routes->group('api', ['namespace' => 'App\Controllers\Api'], static function (RouteCollection $routes): void {
     $routes->get('plans', 'Plans::index');

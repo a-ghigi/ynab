@@ -31,6 +31,7 @@
                     <option value="<?= esc($plan['id'], 'attr') ?>" <?= set_select('plan_id', $plan['id']) ?>><?= esc($plan['name']) ?></option>
                 <?php endforeach ?>
             </select>
+            <a href="#" data-refresh-accounts data-plan="plan" data-accounts="account,holding"><small>↻ Aggiorna conti da YNAB</small></a>
         </label>
         <label>Account YNAB
             <select name="account_id" id="account" required data-selected="<?= esc(old('account_id') ?? '', 'attr') ?>">
