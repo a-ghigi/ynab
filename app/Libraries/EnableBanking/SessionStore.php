@@ -11,7 +11,7 @@ use Throwable;
 
 /**
  * Saves an Enable Banking session (from POST /sessions) and its accounts.
- * An account already known (same IBAN, or same identification hash) gets the new uid and keeps its defaults.
+ * An account already known (same IBAN and currency, or same identification hash) gets the new uid and keeps its defaults.
  */
 class SessionStore
 {
@@ -80,8 +80,13 @@ class SessionStore
         if ($byUid !== null) {
             return $byUid;
         }
+        // a multicurrency account (e.g. Fineco) has one IBAN and one account per currency
         if ($row['iban'] !== null && $row['iban'] !== '') {
-            $hit = $this->accounts->where('iban', $row['iban'])->orderBy('id')->first();
+            $builder = $this->accounts->where('iban', $row['iban']);
+            if ($row['currency'] !== null && $row['currency'] !== '') {
+                $builder->groupStart()->where('currency', $row['currency'])->orWhere('currency', null)->groupEnd();
+            }
+            $hit = $builder->orderBy('id')->first();
             if ($hit !== null) {
                 return $hit;
             }
