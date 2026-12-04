@@ -59,6 +59,7 @@ class SessionStore
                 'name'                => isset($a['name']) ? mb_substr((string) $a['name'], 0, 200) : null,
                 'details'             => isset($a['details']) ? mb_substr((string) $a['details'], 0, 200) : null,
                 'currency'            => isset($a['currency']) ? substr((string) $a['currency'], 0, 3) : null,
+                'cash_account_type'   => isset($a['cash_account_type']) ? substr((string) $a['cash_account_type'], 0, 4) : null,
             ];
 
             $known = $this->findKnown($row);

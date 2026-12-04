@@ -26,18 +26,30 @@ class Import extends BaseController
             $error = $e->getMessage();
         }
 
-        $bankAccount = old('bank_account_id') ?? $this->request->getGet('bank_account_id');
-        $days        = config(EnableBanking::class)->defaultDaysBack;
+        $bankAccount  = old('bank_account_id') ?? $this->request->getGet('bank_account_id');
+        $bankAccounts = model(BankAccountModel::class)->listWithSession();
+        $config       = config(EnableBanking::class);
+
+        // start date by account type: the chosen account, else the first one the form selects (expired ones are disabled)
+        $selected = null;
+        foreach ($bankAccounts as &$a) {
+            $a['date_from'] = $config->defaultDateFrom($a['cash_account_type'] ?? null);
+            $expired        = $a['valid_until'] && strtotime($a['valid_until']) < time();
+            if ((string) $a['id'] === (string) $bankAccount || ($bankAccount === null && $selected === null && ! $expired)) {
+                $selected = $a;
+            }
+        }
+        unset($a);
 
         return view('import/form', [
             'profiles'     => model(ImportProfileModel::class)->listByName(),
-            'bankAccounts' => model(BankAccountModel::class)->listWithSession(),
+            'bankAccounts' => $bankAccounts,
             'plans'        => $plans,
             'ynabError'    => $error,
             'tolerance'    => config(Ynab::class)->defaultToleranceDays,
             'source'       => old('source') ?? ($bankAccount ? 'bank' : 'file'),
             'bankAccount'  => (string) $bankAccount,
-            'dateFrom'     => old('date_from') ?? date('Y-m-d', strtotime("-{$days} days")),
+            'dateFrom'     => old('date_from') ?? ($selected['date_from'] ?? $config->defaultDateFrom(null)),
             'dateTo'       => old('date_to') ?? date('Y-m-d'),
         ]);
     }

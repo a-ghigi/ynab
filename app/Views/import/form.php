@@ -48,6 +48,7 @@
                             data-plan="<?= esc($a['default_plan_id'] ?? '', 'attr') ?>"
                             data-account="<?= esc($a['default_account_id'] ?? '', 'attr') ?>"
                             data-holding="<?= esc($a['default_holding_account_id'] ?? '', 'attr') ?>"
+                            data-date-from="<?= esc($a['date_from'], 'attr') ?>"
                             <?= (string) $a['id'] === $bankAccount ? 'selected' : '' ?>
                             <?= $expired ? 'disabled' : '' ?>><?= esc(\App\Models\BankAccountModel::label($a)) ?><?= $expired ? ' (consenso scaduto)' : '' ?></option>
                 <?php endforeach ?>
@@ -56,13 +57,13 @@
         </label>
         <div class="grid">
             <label>Dal
-                <input type="date" name="date_from" value="<?= esc($dateFrom, 'attr') ?>" required>
+                <input type="date" name="date_from" id="date-from" value="<?= esc($dateFrom, 'attr') ?>" required>
             </label>
             <label>Al <small class="muted">(facoltativo)</small>
                 <input type="date" name="date_to" value="<?= esc($dateTo, 'attr') ?>">
             </label>
         </div>
-        <small class="muted">La banca concede di norma gli ultimi 90 giorni. Sono importati solo i movimenti contabilizzati.</small>
+        <small class="muted">La banca concede di norma gli ultimi 90 giorni (per le carte la data proposta è più vicina: alcune banche ne concedono meno). Sono importati solo i movimenti contabilizzati.</small>
     </div>
     <?php endif ?>
 
@@ -145,6 +146,15 @@
 
     document.querySelectorAll('input[name="source"]').forEach(r => r.addEventListener('change', () => { applySource(); applyDefaults(); }));
     Object.values(selects).forEach(s => s && s.addEventListener('change', applyDefaults));
+    // start date proposed for the chosen bank account (cards allow a shorter history)
+    const bankAccount = selects.bank;
+    const dateFrom = document.getElementById('date-from');
+    if (bankAccount && dateFrom) {
+        bankAccount.addEventListener('change', () => {
+            const opt = bankAccount.selectedOptions[0];
+            if (opt && opt.dataset.dateFrom) dateFrom.value = opt.dataset.dateFrom;
+        });
+    }
     plan.addEventListener('change', () => {
         account.dataset.selected = holding.dataset.selected = '';
         loadAccounts(plan, account, holding);

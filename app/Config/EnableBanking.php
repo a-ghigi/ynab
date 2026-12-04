@@ -34,6 +34,20 @@ class EnableBanking extends BaseConfig
     /** Default "from" date of the import form, in days before today (banks allow 90 days, today included). */
     public int $defaultDaysBack = 89;
 
+    /**
+     * Same, for cards (cash_account_type CARD). Fineco answers an empty list for card transactions
+     * when the start date is too far back: 64 days work, 89 do not.
+     */
+    public int $cardDaysBack = 60;
+
+    /** Default "from" date of the import form for an account of this type (Y-m-d). */
+    public function defaultDateFrom(?string $cashAccountType, ?int $now = null): string
+    {
+        $days = $cashAccountType === 'CARD' ? $this->cardDaysBack : $this->defaultDaysBack;
+
+        return date('Y-m-d', strtotime("-{$days} days", $now ?? time()));
+    }
+
     /** Only transactions in this currency are imported. */
     public string $currency = 'EUR';
 
