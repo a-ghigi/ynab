@@ -88,9 +88,12 @@ class ReconcileService
 
         [$rows, $warnings] = $this->bankMapper->toRows($this->bank->getTransactions($bankAccount['uid'], $dateFrom, $dateTo));
         if ($rows === []) {
-            throw new InvalidArgumentException(
-                'Nessun movimento contabilizzato dalla banca nel periodo. ' . implode(' ', array_slice($warnings, 0, 5)),
-            );
+            // nothing at all: some banks (Fineco cards) answer an empty list, not an error, when date_from is too far back
+            $hint = $warnings === []
+                ? ['Alcune banche (es. Fineco per le carte) restituiscono un elenco vuoto se la data iniziale è troppo lontana: riprovare con una data più recente.']
+                : array_slice($warnings, 0, 5);
+
+            throw new InvalidArgumentException('Nessun movimento contabilizzato dalla banca nel periodo. ' . implode(' ', $hint));
         }
 
         return $this->analyzeRows($rows, $warnings, $planId, $account, $holding, $toleranceDays, [

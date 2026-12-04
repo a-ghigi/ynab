@@ -474,7 +474,25 @@ final class ReconcileServiceTest extends CIUnitTestCase
         $this->runs->expects($this->never())->method('insert');
 
         $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('data più recente');   // empty list: hint about a start date too far back
         $this->bankService($bank)->analyzeBank(self::bankAccount(), '2026-11-01', null, self::PLAN, self::ACCOUNT, 2);
+    }
+
+    public function testAnalyzeBankWithOnlyPendingMovementsShowsWarnings(): void
+    {
+        $bank = $this->createMock(EnableBankingClient::class);
+        $bank->method('getTransactions')->willReturn([
+            ['transaction_amount' => ['currency' => 'EUR', 'amount' => '9.99'], 'credit_debit_indicator' => 'DBIT', 'status' => 'PDNG', 'booking_date' => '2026-11-29'],
+        ]);
+        $this->ynab->method('findAccount')->willReturn(['id' => self::ACCOUNT, 'name' => 'Conto']);
+
+        try {
+            $this->bankService($bank)->analyzeBank(self::bankAccount(), '2026-11-01', null, self::PLAN, self::ACCOUNT, 2);
+            $this->fail('InvalidArgumentException attesa');
+        } catch (\InvalidArgumentException $e) {
+            $this->assertStringContainsString('non ancora contabilizzati', $e->getMessage());
+            $this->assertStringNotContainsString('data più recente', $e->getMessage());
+        }
     }
 
     public function testAnalyzeBankRejectsBadDates(): void
