@@ -58,6 +58,7 @@ class Banks extends BaseController
                     $max = $a['maximum_consent_validity'];
                 }
             }
+            service('enableBanking')->setPsu($this->request->getIPAddress(), (string) $this->request->getUserAgent());
             $state = bin2hex(random_bytes(16));
             $url   = service('enableBanking')->startAuth($bank, $state, $max);
         } catch (EnableBankingException $e) {
@@ -108,6 +109,8 @@ class Banks extends BaseController
 
     private function createSession(string $code)
     {
+        service('enableBanking')->setPsu($this->request->getIPAddress(), (string) $this->request->getUserAgent());
+
         if ($code === '' || strlen($code) > 512) {
             return redirect()->to('banks')->with('error', 'Codice di autorizzazione mancante o non valido');
         }

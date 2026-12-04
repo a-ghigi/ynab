@@ -113,6 +113,9 @@ class Import extends BaseController
         $accountId = (string) $this->request->getPost('account_id');
         $holdingId = (string) $this->request->getPost('holding_account_id');
 
+        // the user is here: the bank must count this as a user access, not an unattended one
+        service('enableBanking')->setPsu($this->request->getIPAddress(), (string) $this->request->getUserAgent());
+
         try {
             $run = service('reconcile')->analyzeBank(
                 $bankAccount,

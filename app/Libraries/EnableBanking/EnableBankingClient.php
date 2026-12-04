@@ -13,11 +13,27 @@ use Throwable;
  */
 class EnableBankingClient
 {
+    /** PSU headers of the user who started the request, if present. */
+    private array $psuHeaders = [];
+
     public function __construct(
         private readonly CURLRequest $http,
         private readonly EnableBankingConfig $config,
         private readonly ?CacheInterface $cache = null,
     ) {
+    }
+
+    /**
+     * Data of the user who is using the app right now (the real IP address and browser of
+     * their request). With them the bank treats the access as made by the user, which is not
+     * subject to the daily limit of unattended accesses (PSD2: usually 4 a day per account).
+     */
+    public function setPsu(string $ipAddress, string $userAgent): void
+    {
+        $this->psuHeaders = array_filter([
+            'Psu-Ip-Address' => $ipAddress,
+            'Psu-User-Agent' => mb_substr($userAgent, 0, 500),
+        ], static fn (string $v) => $v !== '');
     }
 
     public function isConfigured(): bool
@@ -164,7 +180,7 @@ class EnableBankingClient
             'headers' => [
                 'Authorization' => 'Bearer ' . $this->jwt(),
                 'Accept'        => 'application/json',
-            ],
+            ] + $this->psuHeaders,
             'http_errors' => false,
             'timeout'     => $this->config->timeout,
         ];
@@ -200,7 +216,7 @@ class EnableBankingClient
             403     => 'Accesso negato da Enable Banking (403): il consenso potrebbe essere scaduto o revocato, ricollegare la banca. ' . $detail,
             404     => 'Risorsa Enable Banking non trovata (404): ' . $detail,
             422     => 'Richiesta rifiutata da Enable Banking (422): ' . $detail,
-            429     => 'Troppe richieste a Enable Banking o alla banca (429): riprovare più tardi.',
+            429     => 'Troppe letture del conto (429): la banca concede poche letture al giorno (di norma 4 per conto) quando non risulti presente. Riprovare domani. ' . $detail,
             default => 'Errore Enable Banking (' . $status . '): ' . $detail,
         }, $status);
     }

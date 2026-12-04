@@ -109,6 +109,18 @@ final class EnableBankingClientTest extends CIUnitTestCase
         $this->assertNotEmpty(preg_grep('/^Authorization: Bearer [\w-]+\.[\w-]+\.[\w-]+$/', $this->sent[0][CURLOPT_HTTPHEADER]));
     }
 
+    public function testPsuHeadersAreSentWhenTheUserIsPresent(): void
+    {
+        $client = $this->client([self::http(200, ['transactions' => []]), self::http(200, ['transactions' => []])]);
+        $client->getTransactions('uid-1', '2026-09-01');
+        $this->assertEmpty(preg_grep('/^Psu-/', $this->sent[0][CURLOPT_HTTPHEADER]));
+
+        $client->setPsu('192.0.2.10', 'Mozilla/5.0');
+        $client->getTransactions('uid-1', '2026-09-01');
+        $this->assertContains('Psu-Ip-Address: 192.0.2.10', $this->sent[1][CURLOPT_HTTPHEADER]);
+        $this->assertContains('Psu-User-Agent: Mozilla/5.0', $this->sent[1][CURLOPT_HTTPHEADER]);
+    }
+
     public function testStartAuthSendsBankAndRedirect(): void
     {
         $client = $this->client([self::http(200, ['url' => 'https://bank.example/auth', 'authorization_id' => 'x'])]);

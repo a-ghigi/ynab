@@ -86,6 +86,7 @@ class Import extends BaseApiController
                 throw new InvalidArgumentException('Conto bancario non trovato');
             }
             $tolerance = $input['tolerance'] ?? null;
+            service('enableBanking')->setPsu($this->request->getIPAddress(), (string) $this->request->getUserAgent());
 
             $run = service('reconcile')->analyzeBank(
                 $bankAccount,
