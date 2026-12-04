@@ -148,4 +148,25 @@ final class EnableBankingClientTest extends CIUnitTestCase
             $this->assertStringContainsString('Session expired', $e->getMessage());
         }
     }
+
+    public function testBankErrorIsExplained(): void
+    {
+        $client = $this->client([self::http(400, [
+            'code'    => 400,
+            'message' => 'Error interacting with ASPSP',
+            'detail'  => ['message' => 'Internal server error', 'error_name' => 'HttpException', 'error_data' => []],
+            'error'   => 'ASPSP_ERROR',
+        ])]);
+
+        try {
+            $client->getTransactions('uid-1', '2026-11-01');
+            $this->fail('exception expected');
+        } catch (EnableBankingException $e) {
+            $this->assertSame(400, $e->getCode());
+            $this->assertSame(
+                'La banca ha risposto con un errore (Internal server error): di solito è un disservizio temporaneo, riprovare più tardi. Se continua, ricollegare la banca dalla pagina Banche.',
+                $e->getMessage(),
+            );
+        }
+    }
 }

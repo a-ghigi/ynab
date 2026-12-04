@@ -211,6 +211,17 @@ class EnableBankingClient
         $detail = is_array($body) ? trim(($body['message'] ?? '') . ' ' . (is_string($body['detail'] ?? null) ? $body['detail'] : json_encode($body['detail'] ?? ''))) : '';
         $detail = trim($detail, ' "') !== '' ? trim($detail, ' "') : 'HTTP ' . $status;
 
+        // the bank itself failed (e.g. ING "Internal server error"), Enable Banking only passes it on
+        if (is_array($body) && ($body['error'] ?? null) === 'ASPSP_ERROR') {
+            $bankMessage = is_array($body['detail'] ?? null) ? trim((string) ($body['detail']['message'] ?? '')) : '';
+
+            throw new EnableBankingException(
+                'La banca ha risposto con un errore' . ($bankMessage !== '' ? " ({$bankMessage})" : '')
+                . ': di solito è un disservizio temporaneo, riprovare più tardi. Se continua, ricollegare la banca dalla pagina Banche.',
+                $status,
+            );
+        }
+
         throw new EnableBankingException(match ($status) {
             401     => 'Enable Banking ha rifiutato le credenziali (401): controllare appId e chiave privata. ' . $detail,
             403     => 'Accesso negato da Enable Banking (403): il consenso potrebbe essere scaduto o revocato, ricollegare la banca. ' . $detail,
