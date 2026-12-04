@@ -2,6 +2,7 @@
 
 namespace App\Controllers\Api;
 
+use App\Models\BankAccountModel;
 use App\Models\ImportProfileModel;
 use App\Models\ImportRunModel;
 use Config\Ynab;
@@ -15,9 +16,19 @@ class Import extends BaseApiController
         return $this->respond(['runs' => model(ImportRunModel::class)->listRecent(100)]);
     }
 
-    /** POST /api/import/analyze (multipart: file, profile_id, plan_id, account_id, tolerance) */
+    /**
+     * POST /api/import/analyze
+     *  - file:  multipart file, profile_id, plan_id, account_id, tolerance
+     *  - bank:  bank_account_id, date_from, [date_to], plan_id, account_id, tolerance (form or JSON)
+     */
     public function analyze()
     {
+        $input = $this->request->getJSON(true);
+        $input = is_array($input) ? $input : $this->request->getPost();
+        if (! empty($input['bank_account_id'])) {
+            return $this->analyzeBank($input);
+        }
+
         $maxKb = config(Ynab::class)->maxUploadKb;
         $rules = [
             'profile_id' => 'required|is_natural_no_zero',
@@ -48,6 +59,42 @@ class Import extends BaseApiController
                 (string) $this->request->getPost('account_id'),
                 $tolerance === null || $tolerance === '' ? config(Ynab::class)->defaultToleranceDays : (int) $tolerance,
                 (string) $this->request->getPost('holding_account_id'),
+            );
+
+            return $this->respondCreated(['run' => $this->present($run)]);
+        });
+    }
+
+    private function analyzeBank(array $input)
+    {
+        $rules = [
+            'bank_account_id'    => 'required|is_natural_no_zero',
+            'date_from'          => 'required|valid_date[Y-m-d]',
+            'date_to'            => 'permit_empty|valid_date[Y-m-d]',
+            'plan_id'            => 'required|max_length[36]',
+            'account_id'         => 'required|max_length[36]',
+            'holding_account_id' => 'permit_empty|max_length[36]',
+            'tolerance'          => 'permit_empty|is_natural|less_than_equal_to[30]',
+        ];
+        if (! $this->validateData($input, $rules)) {
+            return $this->failValidationErrors($this->validator->getErrors());
+        }
+
+        return $this->handle(function () use ($input) {
+            $bankAccount = model(BankAccountModel::class)->findWithSession((int) $input['bank_account_id']);
+            if ($bankAccount === null) {
+                throw new InvalidArgumentException('Conto bancario non trovato');
+            }
+            $tolerance = $input['tolerance'] ?? null;
+
+            $run = service('reconcile')->analyzeBank(
+                $bankAccount,
+                (string) $input['date_from'],
+                (string) ($input['date_to'] ?? ''),
+                (string) $input['plan_id'],
+                (string) $input['account_id'],
+                $tolerance === null || $tolerance === '' ? config(Ynab::class)->defaultToleranceDays : (int) $tolerance,
+                (string) ($input['holding_account_id'] ?? ''),
             );
 
             return $this->respondCreated(['run' => $this->present($run)]);

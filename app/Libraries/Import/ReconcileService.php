@@ -2,7 +2,10 @@
 
 namespace App\Libraries\Import;
 
+use App\Libraries\EnableBanking\EnableBankingClient;
+use App\Libraries\EnableBanking\EnableBankingMapper;
 use App\Libraries\Ynab\YnabClient;
+use App\Models\BankAccountModel;
 use App\Models\ImportRunModel;
 use Config\Ynab as YnabConfig;
 use DateTimeImmutable;
@@ -10,7 +13,7 @@ use DomainException;
 use InvalidArgumentException;
 
 /**
- * Orchestrates: parse statement → fetch YNAB transactions → match → persist run → commit.
+ * Orchestrates: parse statement (or read the bank through Enable Banking) → fetch YNAB transactions → match → persist run → commit.
  * Used both by HTML controllers and by the JSON API.
  */
 class ReconcileService
@@ -21,6 +24,8 @@ class ReconcileService
         private readonly TransactionMatcher $matcher,
         private readonly ImportRunModel $runs,
         private readonly YnabConfig $config,
+        private readonly ?EnableBankingClient $bank = null,
+        private readonly ?EnableBankingMapper $bankMapper = null,
     ) {
     }
 
@@ -36,6 +41,70 @@ class ReconcileService
         int $toleranceDays,
         ?string $holdingAccountId = null,
     ): array {
+        [$account, $holding] = $this->resolveAccounts($planId, $accountId, $holdingAccountId, $toleranceDays);
+
+        $parsed = $this->parser->parse($filePath, pathinfo($originalName, PATHINFO_EXTENSION), $profile);
+        if ($parsed->rows === []) {
+            throw new InvalidArgumentException(
+                'Nessun movimento valido trovato nel file. ' . implode(' ', array_slice($parsed->warnings, 0, 5)),
+            );
+        }
+
+        return $this->analyzeRows($parsed->rows, $parsed->warnings, $planId, $account, $holding, $toleranceDays, [
+            'source'     => ImportRunModel::SOURCE_FILE,
+            'profile_id' => $profile['id'] ?? null,
+            'filename'   => mb_substr($originalName, 0, 255),
+        ]);
+    }
+
+    /**
+     * Same as analyze(), with the movements read from a bank account through Enable Banking.
+     *
+     * @param array $bankAccount row of BankAccountModel::findWithSession()
+     *
+     * @return array the stored run
+     */
+    public function analyzeBank(
+        array $bankAccount,
+        string $dateFrom,
+        ?string $dateTo,
+        string $planId,
+        string $accountId,
+        int $toleranceDays,
+        ?string $holdingAccountId = null,
+    ): array {
+        if ($this->bank === null || $this->bankMapper === null) {
+            throw new InvalidArgumentException('Import da banca non disponibile');
+        }
+        if (! self::isDate($dateFrom) || ($dateTo !== null && $dateTo !== '' && ! self::isDate($dateTo))) {
+            throw new InvalidArgumentException('Date non valide (formato AAAA-MM-GG)');
+        }
+        $dateTo = $dateTo === '' ? null : $dateTo;
+        if ($dateTo !== null && $dateTo < $dateFrom) {
+            throw new InvalidArgumentException('La data finale è precedente a quella iniziale');
+        }
+
+        [$account, $holding] = $this->resolveAccounts($planId, $accountId, $holdingAccountId, $toleranceDays);
+
+        [$rows, $warnings] = $this->bankMapper->toRows($this->bank->getTransactions($bankAccount['uid'], $dateFrom, $dateTo));
+        if ($rows === []) {
+            throw new InvalidArgumentException(
+                'Nessun movimento contabilizzato dalla banca nel periodo. ' . implode(' ', array_slice($warnings, 0, 5)),
+            );
+        }
+
+        return $this->analyzeRows($rows, $warnings, $planId, $account, $holding, $toleranceDays, [
+            'source'     => ImportRunModel::SOURCE_BANK,
+            'profile_id' => null,
+            'filename'   => mb_substr(BankAccountModel::label($bankAccount), 0, 255),
+        ]);
+    }
+
+    /**
+     * @return array{0: array, 1: ?array} [target account, holding account]
+     */
+    private function resolveAccounts(string $planId, string $accountId, ?string $holdingAccountId, int $toleranceDays): array
+    {
         if ($toleranceDays < 0 || $toleranceDays > 30) {
             throw new InvalidArgumentException('La tolleranza deve essere tra 0 e 30 giorni');
         }
@@ -56,35 +125,37 @@ class ReconcileService
             }
         }
 
-        $parsed = $this->parser->parse($filePath, pathinfo($originalName, PATHINFO_EXTENSION), $profile);
-        if ($parsed->rows === []) {
-            throw new InvalidArgumentException(
-                'Nessun movimento valido trovato nel file. ' . implode(' ', array_slice($parsed->warnings, 0, 5)),
-            );
-        }
+        return [$account, $holding];
+    }
 
-        StatementRow::assignImportIds($parsed->rows, $accountId);
+    /**
+     * Matches the rows with YNAB and stores the run.
+     *
+     * @param list<StatementRow> $rows
+     * @param list<string>       $warnings
+     * @param array              $meta     source, profile_id, filename
+     */
+    private function analyzeRows(array $rows, array $warnings, string $planId, array $account, ?array $holding, int $toleranceDays, array $meta): array
+    {
+        StatementRow::assignImportIds($rows, $account['id']);
 
         // the run's period is the one used for the "solo su YNAB" check
-        $from = $parsed->periodFrom();
-        $to   = $parsed->periodTo();
+        $periods = array_map(static fn (StatementRow $r) => $r->periodDate(), $rows);
 
-        $result             = $this->reconcile($parsed->rows, $planId, $accountId, $holding['id'] ?? null, $toleranceDays);
-        $result['warnings'] = $parsed->warnings;
+        $result             = $this->reconcile($rows, $planId, $account['id'], $holding['id'] ?? null, $toleranceDays);
+        $result['warnings'] = $warnings;
         $result['commits']  = [];
 
-        $data = [
-            'profile_id'     => $profile['id'] ?? null,
+        $data = $meta + [
             'plan_id'        => $planId,
-            'account_id'     => $accountId,
+            'account_id'     => $account['id'],
             'account_name'   => $account['name'],
             'holding_account_id'   => $holding['id'] ?? null,
             'holding_account_name' => $holding['name'] ?? null,
-            'filename'       => mb_substr($originalName, 0, 255),
-            'date_from'      => $from,
-            'date_to'        => $to,
+            'date_from'      => min($periods),
+            'date_to'        => max($periods),
             'tolerance_days' => $toleranceDays,
-            'rows_json'      => array_map(static fn (StatementRow $r) => $r->toArray(), $parsed->rows),
+            'rows_json'      => array_map(static fn (StatementRow $r) => $r->toArray(), $rows),
             'result_json'    => $result,
             'status'         => ImportRunModel::STATUS_ANALYZED,
             'created_count'  => 0,
@@ -93,6 +164,13 @@ class ReconcileService
         $id = $this->runs->insert($data, true);
 
         return ['id' => (int) $id] + $data;
+    }
+
+    private static function isDate(string $date): bool
+    {
+        $d = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+
+        return $d !== false && $d->format('Y-m-d') === $date;
     }
 
     /**
@@ -109,7 +187,7 @@ class ReconcileService
         if ($run === null) {
             throw new InvalidArgumentException('Import non trovato');
         }
-        if (($run['source'] ?? ImportRunModel::SOURCE_FILE) !== ImportRunModel::SOURCE_FILE) {
+        if (($run['source'] ?? ImportRunModel::SOURCE_FILE) === ImportRunModel::SOURCE_SPLITWISE) {
             throw new InvalidArgumentException('Import Splitwise: va gestito dalla pagina Splitwise');
         }
 
@@ -197,7 +275,7 @@ class ReconcileService
         if ($run === null) {
             throw new InvalidArgumentException('Import non trovato');
         }
-        if (($run['source'] ?? ImportRunModel::SOURCE_FILE) !== ImportRunModel::SOURCE_FILE) {
+        if (($run['source'] ?? ImportRunModel::SOURCE_FILE) === ImportRunModel::SOURCE_SPLITWISE) {
             throw new InvalidArgumentException('Import Splitwise: va gestito dalla pagina Splitwise');
         }
         if ($run['status'] !== ImportRunModel::STATUS_ANALYZED) {

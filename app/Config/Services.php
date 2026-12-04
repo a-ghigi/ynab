@@ -2,6 +2,9 @@
 
 namespace Config;
 
+use App\Libraries\EnableBanking\EnableBankingClient;
+use App\Libraries\EnableBanking\EnableBankingMapper;
+use App\Libraries\EnableBanking\SessionStore;
 use App\Libraries\Import\ReconcileService;
 use App\Libraries\Import\StatementParser;
 use App\Libraries\Import\TransactionMatcher;
@@ -9,6 +12,8 @@ use App\Libraries\Splitwise\SplitwiseClient;
 use App\Libraries\Splitwise\SplitwiseImportService;
 use App\Libraries\Splitwise\SplitwiseMapper;
 use App\Libraries\Ynab\YnabClient;
+use App\Models\BankAccountModel;
+use App\Models\BankSessionModel;
 use App\Models\ImportRunModel;
 use App\Models\SplitwiseSettingsModel;
 use CodeIgniter\Config\BaseService;
@@ -53,7 +58,31 @@ class Services extends BaseService
             new TransactionMatcher(),
             model(ImportRunModel::class),
             config(Ynab::class),
+            static::enableBanking(),
+            new EnableBankingMapper(config(EnableBanking::class)->currency),
         );
+    }
+
+    public static function enableBanking(bool $getShared = true): EnableBankingClient
+    {
+        if ($getShared) {
+            return static::getSharedInstance('enableBanking');
+        }
+
+        return new EnableBankingClient(
+            static::curlrequest([], null, null, false),
+            config(EnableBanking::class),
+            static::cache(),
+        );
+    }
+
+    public static function bankSessions(bool $getShared = true): SessionStore
+    {
+        if ($getShared) {
+            return static::getSharedInstance('bankSessions');
+        }
+
+        return new SessionStore(model(BankSessionModel::class), model(BankAccountModel::class));
     }
 
     public static function splitwise(bool $getShared = true): SplitwiseClient

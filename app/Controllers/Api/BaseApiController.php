@@ -2,6 +2,7 @@
 
 namespace App\Controllers\Api;
 
+use App\Libraries\EnableBanking\EnableBankingException;
 use App\Libraries\Ynab\YnabException;
 use CodeIgniter\API\ResponseTrait;
 use CodeIgniter\Controller;
@@ -30,6 +31,8 @@ abstract class BaseApiController extends Controller
             $status = in_array($e->getHttpStatus(), [401, 404, 429], true) ? $e->getHttpStatus() : 502;
 
             return $this->fail($e->getMessage(), $status);
+        } catch (EnableBankingException $e) {
+            return $this->fail($e->getMessage(), in_array($e->getCode(), [401, 403, 404, 429], true) ? $e->getCode() : 502);
         } catch (Throwable $e) {
             log_message('error', (string) $e);
 

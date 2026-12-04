@@ -85,6 +85,12 @@
 # Splitwise API key: secure.splitwise.com/apps → register your application → API key
 # splitwise.apiKey = 
 
+# Enable Banking (enablebanking.com → Control Panel → Applications): application ID and private key.
+# The redirect URL must be the one registered on the application (default: <baseURL>/banks/callback).
+# enablebanking.appId = 
+# enablebanking.keyFile = /path/to/<appId>.pem
+# enablebanking.redirectUrl = http://localhost:8080/banks/callback
+
 # database.default.hostname = localhost
 # database.default.database = ynab
 # database.default.username = ynab

@@ -2,8 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Libraries\EnableBanking\EnableBankingClient;
 use App\Libraries\Import\StatementParser;
 use App\Libraries\Ynab\YnabClient;
+use App\Models\BankAccountModel;
 use App\Models\ImportProfileModel;
 use App\Models\ImportRunModel;
 use CodeIgniter\Config\Factories;
@@ -43,6 +45,14 @@ final class PagesTest extends CIUnitTestCase
             'status' => 'analyzed', 'created_count' => 0, 'created_at' => '2026-11-29 10:00:00', 'profile_name' => 'Banca',
         ]]);
         Factories::injectMock('models', ImportRunModel::class, $runs);
+
+        $banks = $this->getMockBuilder(BankAccountModel::class)->disableOriginalConstructor()->onlyMethods(['listWithSession'])->getMock();
+        $banks->method('listWithSession')->willReturn([[
+            'id' => 3, 'bank_session_id' => 1, 'uid' => 'u-1', 'iban' => 'IT00X0000000000000000001234', 'name' => 'ROSSI MARIO', 'details' => 'Conto <010>',
+            'currency' => 'EUR', 'default_plan_id' => self::PLAN, 'default_account_id' => 'a', 'default_holding_account_id' => null,
+            'aspsp_name' => 'Credit Agricole Cariparma', 'valid_until' => date('Y-m-d H:i:s', strtotime('+3 days')),
+        ]]);
+        Factories::injectMock('models', BankAccountModel::class, $banks);
 
         $ynab = $this->createMock(YnabClient::class);
         $ynab->method('getPlans')->willReturn([['id' => self::PLAN, 'name' => 'Casa', 'last_modified_on' => null]]);
@@ -174,6 +184,48 @@ final class PagesTest extends CIUnitTestCase
         $r->assertSee('Banca &lt;Test&gt;');
         $r->assertSee('Casa');
         $r->assertSee('name="csrf_test_name"');
+    }
+
+    public function testImportFormOffersLinkedBankAccounts(): void
+    {
+        $r = $this->get('import?bank_account_id=3');
+        $r->assertOK();
+        $r->assertSee('name="source" value="bank" checked');
+        $r->assertSee('Credit Agricole Cariparma – Conto &lt;010&gt; …1234');
+        $r->assertSee('name="date_from"');
+    }
+
+    public function testBanksPage(): void
+    {
+        $client = $this->createMock(EnableBankingClient::class);
+        $client->method('isConfigured')->willReturn(true);
+        $client->method('getAspsps')->willReturn([
+            ['name' => 'Banca Sella', 'country' => 'IT', 'maximum_consent_validity' => null],
+            ['name' => 'Credit Agricole Cariparma', 'country' => 'IT', 'maximum_consent_validity' => 7776000],
+        ]);
+        Services::injectMock('enableBanking', $client);
+
+        $r = $this->get('banks');
+        $r->assertOK();
+        $r->assertSee('Conto &lt;010&gt;');
+        $r->assertSee('in scadenza');
+        $r->assertSee('<option value="Credit Agricole Cariparma" selected>');
+        $r->assertSee(site_url('import?bank_account_id=3'));
+    }
+
+    public function testBanksCallbackRejectsUnexpectedState(): void
+    {
+        $r = $this->get('banks/callback?code=abc&state=forged');
+        $r->assertRedirectTo('banks');
+        $r->assertSessionHas('error');
+    }
+
+    public function testApiBankAccountsHideIban(): void
+    {
+        $json = json_decode($this->get('api/banks/accounts')->getJSON(), true);
+        $this->assertSame('1234', $json['accounts'][0]['iban_last4']);
+        $this->assertArrayNotHasKey('iban', $json['accounts'][0]);
+        $this->assertArrayNotHasKey('uid', $json['accounts'][0]);
     }
 
     public function testReportPageEscapesAndShowsSections(): void

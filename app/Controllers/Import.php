@@ -2,10 +2,13 @@
 
 namespace App\Controllers;
 
+use App\Libraries\EnableBanking\EnableBankingException;
 use App\Libraries\Ynab\YnabException;
+use App\Models\BankAccountModel;
 use App\Models\ImportProfileModel;
 use App\Models\ImportRunModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
+use Config\EnableBanking;
 use Config\Ynab;
 use DomainException;
 use InvalidArgumentException;
@@ -23,16 +26,28 @@ class Import extends BaseController
             $error = $e->getMessage();
         }
 
+        $bankAccount = old('bank_account_id') ?? $this->request->getGet('bank_account_id');
+        $days        = config(EnableBanking::class)->defaultDaysBack;
+
         return view('import/form', [
-            'profiles'  => model(ImportProfileModel::class)->listByName(),
-            'plans'     => $plans,
-            'ynabError' => $error,
-            'tolerance' => config(Ynab::class)->defaultToleranceDays,
+            'profiles'     => model(ImportProfileModel::class)->listByName(),
+            'bankAccounts' => model(BankAccountModel::class)->listWithSession(),
+            'plans'        => $plans,
+            'ynabError'    => $error,
+            'tolerance'    => config(Ynab::class)->defaultToleranceDays,
+            'source'       => old('source') ?? ($bankAccount ? 'bank' : 'file'),
+            'bankAccount'  => (string) $bankAccount,
+            'dateFrom'     => old('date_from') ?? date('Y-m-d', strtotime("-{$days} days")),
+            'dateTo'       => old('date_to') ?? date('Y-m-d'),
         ]);
     }
 
     public function analyze()
     {
+        if ($this->request->getPost('source') === 'bank') {
+            return $this->analyzeBank();
+        }
+
         $maxKb = config(Ynab::class)->maxUploadKb;
         $rules = [
             'profile_id' => 'required|is_natural_no_zero',
@@ -70,6 +85,58 @@ class Import extends BaseController
         return redirect()->to('import/' . $run['id']);
     }
 
+    /**
+     * Same as analyze(), with the movements read from a bank account linked through Enable Banking.
+     */
+    private function analyzeBank()
+    {
+        $rules = [
+            'bank_account_id'    => 'required|is_natural_no_zero',
+            'date_from'          => 'required|valid_date[Y-m-d]',
+            'date_to'            => 'permit_empty|valid_date[Y-m-d]',
+            'plan_id'            => 'required|max_length[36]',
+            'account_id'         => 'required|max_length[36]',
+            'holding_account_id' => 'permit_empty|max_length[36]',
+            'tolerance'          => 'required|is_natural|less_than_equal_to[30]',
+        ];
+        if (! $this->validate($rules)) {
+            return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());
+        }
+
+        $accounts    = model(BankAccountModel::class);
+        $bankAccount = $accounts->findWithSession((int) $this->request->getPost('bank_account_id'));
+        if ($bankAccount === null) {
+            return redirect()->back()->withInput()->with('error', 'Conto bancario non trovato');
+        }
+
+        $planId    = (string) $this->request->getPost('plan_id');
+        $accountId = (string) $this->request->getPost('account_id');
+        $holdingId = (string) $this->request->getPost('holding_account_id');
+
+        try {
+            $run = service('reconcile')->analyzeBank(
+                $bankAccount,
+                (string) $this->request->getPost('date_from'),
+                (string) $this->request->getPost('date_to'),
+                $planId,
+                $accountId,
+                (int) $this->request->getPost('tolerance'),
+                $holdingId,
+            );
+        } catch (InvalidArgumentException|YnabException|EnableBankingException $e) {
+            return redirect()->back()->withInput()->with('error', $e->getMessage());
+        }
+
+        // the YNAB accounts chosen become the defaults of the bank account
+        $accounts->update($bankAccount['id'], [
+            'default_plan_id'            => $planId,
+            'default_account_id'         => $accountId,
+            'default_holding_account_id' => $holdingId !== '' ? $holdingId : null,
+        ]);
+
+        return redirect()->to('import/' . $run['id']);
+    }
+
     public function show(int $id)
     {
         $run = model(ImportRunModel::class)->find($id);
@@ -84,7 +151,7 @@ class Import extends BaseController
     }
 
     /**
-     * Recomputes the report with the current YNAB data, without reloading the file.
+     * Recomputes the report with the current YNAB data, without reloading the file (or the bank).
      */
     public function refresh(int $id)
     {

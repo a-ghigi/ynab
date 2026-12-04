@@ -11,6 +11,7 @@ class ImportRunModel extends Model
 
     public const SOURCE_FILE      = 'file';
     public const SOURCE_SPLITWISE = 'splitwise';
+    public const SOURCE_BANK      = 'bank';
 
     protected $table         = 'import_runs';
     protected $returnType    = 'array';

@@ -124,3 +124,7 @@ _modules/*
 
 /results/
 /phpunit.xml
+
+# Enable Banking: private key and saved sessions
+*.pem
+session*.json

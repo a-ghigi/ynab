@@ -1,6 +1,6 @@
 # ynab
 
-Importa estratti conto (conto corrente e carta di credito, CSV o XLSX) e li riconcilia con un account [YNAB](https://www.ynab.com) tramite l'[API v1](https://api.ynab.com/v1).
+Importa estratti conto (conto corrente e carta di credito, CSV o XLSX, oppure letti dalla banca con Enable Banking) e li riconcilia con un account [YNAB](https://www.ynab.com) tramite l'[API v1](https://api.ynab.com/v1).
 
 Per ogni movimento del file l'app controlla se è già presente su YNAB. Quelli mancanti vengono proposti per l'inserimento, che avviene solo dopo conferma. Vengono segnalati anche i movimenti presenti su YNAB ma assenti dal file, nello stesso intervallo di date.
 
@@ -53,6 +53,16 @@ Ogni spesa diventa uno o più movimenti con data della spesa (fuso Europe/Rome),
 
 Le spese cancellate, quelle che non ti coinvolgono e quelle in una valuta diversa da EUR vengono ignorate. Una spesa risulta *già su YNAB* se una transazione del plan, su qualunque conto, ha `import_id` `SW:{id}` o `Splitwise ({id})` nel memo (anche di uno split). Non c'è match per importo e data, quindi le spese registrate senza l'id Splitwise (a mano o dall'import dell'estratto conto) vengono create di nuovo.
 
+## Banche (Enable Banking)
+
+Legge i movimenti direttamente dal conto (es. Credit Agricole Cariparma) tramite [Enable Banking](https://enablebanking.com), invece di caricare il file.
+
+1. Registra un'applicazione sul Control Panel di Enable Banking e salva la chiave privata `.pem`. In `.env` imposta `enablebanking.appId` e, se la chiave non è `<appId>.pem` nella root del progetto, `enablebanking.keyFile`. L'URL di redirect registrato deve coincidere con `enablebanking.redirectUrl` (default `<baseURL>/banks/callback`).
+2. In **Banche** scegli la banca e premi *Collega*: autorizzi l'accesso sul sito della banca (vale fino a 90 giorni) e torni all'app. Se il redirect non raggiunge l'app, incolla l'URL a cui sei stato rimandato in *Il redirect non torna all'app?*. Una sessione già salvata su file (risposta di `POST /sessions`) si carica con `php spark enablebanking:import-session file.json`.
+3. In **Importa** scegli *Conto bancario*, il conto, il periodo (default ultimi 90 giorni) e gli account YNAB. Il report e la conferma sono gli stessi dell'import da file. Gli account YNAB scelti diventano i default del conto.
+
+Sono importati solo i movimenti contabilizzati (`BOOK`) in EUR. Data = data contabile, con la data valuta come seconda data per il match. Beneficiario = creditore (uscite) o debitore (entrate), oppure la causale se manca; memo = causale. Quando il consenso scade la pagina Banche lo segnala: basta ricollegare la banca, i conti mantengono le impostazioni.
+
 ## API JSON
 
 Gli stessi servizi sono esposti sotto `/api` (pensati per un futuro frontend React):
@@ -62,7 +72,8 @@ Gli stessi servizi sono esposti sotto `/api` (pensati per un futuro frontend Rea
 | GET | `/api/plans` | plan YNAB |
 | GET | `/api/plans/{id}/accounts` | account di un plan |
 | GET/POST/PUT/DELETE | `/api/profiles[/{id}]` | profili di import |
-| POST | `/api/import/analyze` | multipart: `file`, `profile_id`, `plan_id`, `account_id`, `tolerance` |
+| GET | `/api/banks/accounts` | conti collegati con Enable Banking |
+| POST | `/api/import/analyze` | multipart: `file`, `profile_id`, `plan_id`, `account_id`, `tolerance`; oppure `bank_account_id`, `date_from`, `date_to`, `plan_id`, `account_id`, `tolerance` |
 | GET | `/api/import/{id}` | report di un import |
 | POST | `/api/import/{id}/commit` | JSON `{"rows": [index, ...], "move": [index, ...], "clear": [index, ...]}` |
 | GET | `/api/runs` | storico |

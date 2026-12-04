@@ -22,6 +22,12 @@ $routes->post('profiles/(:num)/test', 'Profiles::test/$1');
 
 $routes->get('runs', 'Runs::index');
 
+$routes->get('banks', 'Banks::index');
+$routes->post('banks/auth', 'Banks::auth');
+$routes->get('banks/callback', 'Banks::callback');
+$routes->get('callback', 'Banks::callback');   // redirect URL registered by the first Enable Banking script
+$routes->post('banks/code', 'Banks::code');
+
 $routes->get('splitwise', 'Splitwise::index');
 $routes->get('splitwise/settings', 'Splitwise::settings');
 $routes->post('splitwise/settings', 'Splitwise::saveSettings');
@@ -34,6 +40,7 @@ $routes->post('splitwise/(:num)/refresh', 'Splitwise::refresh/$1');
 $routes->group('api', ['namespace' => 'App\Controllers\Api'], static function (RouteCollection $routes): void {
     $routes->get('plans', 'Plans::index');
     $routes->get('plans/(:segment)/accounts', 'Plans::accounts/$1');
+    $routes->get('banks/accounts', 'Banks::accounts');
     $routes->resource('profiles', ['controller' => 'Profiles', 'only' => ['index', 'show', 'create', 'update', 'delete']]);
     $routes->get('runs', 'Import::index');
     $routes->post('import/analyze', 'Import::analyze');

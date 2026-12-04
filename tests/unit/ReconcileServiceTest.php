@@ -2,6 +2,8 @@
 
 namespace Tests\Unit;
 
+use App\Libraries\EnableBanking\EnableBankingClient;
+use App\Libraries\EnableBanking\EnableBankingMapper;
 use App\Libraries\Import\ReconcileService;
 use App\Libraries\Import\StatementParser;
 use App\Libraries\Import\TransactionMatcher;
@@ -416,5 +418,92 @@ final class ReconcileServiceTest extends CIUnitTestCase
         $this->expectException(\InvalidArgumentException::class);
 
         $this->service->commit(5, [3]);
+    }
+
+    private function bankService(EnableBankingClient $bank): ReconcileService
+    {
+        return new ReconcileService($this->ynab, new StatementParser(), new TransactionMatcher(), $this->runs, $this->config, $bank, new EnableBankingMapper());
+    }
+
+    private static function bankAccount(): array
+    {
+        return ['id' => 3, 'uid' => 'uid-1', 'iban' => 'IT00X0000000000000000001234', 'name' => 'ROSSI', 'details' => 'Conto 010', 'aspsp_name' => 'Credit Agricole Cariparma'];
+    }
+
+    public function testAnalyzeBankReadsTheBankAndStoresABankRun(): void
+    {
+        $bank = $this->createMock(EnableBankingClient::class);
+        $bank->expects($this->once())->method('getTransactions')->with('uid-1', '2026-11-01', '2026-11-30')->willReturn([
+            ['transaction_amount' => ['currency' => 'EUR', 'amount' => '45.30'], 'credit_debit_indicator' => 'DBIT', 'status' => 'BOOK',
+                'booking_date' => '2026-11-04', 'value_date' => '2026-11-03', 'creditor' => ['name' => 'Esselunga'], 'remittance_information' => ['POS']],
+            ['transaction_amount' => ['currency' => 'EUR', 'amount' => '1500'], 'credit_debit_indicator' => 'CRDT', 'status' => 'BOOK',
+                'booking_date' => '2026-11-27', 'value_date' => '2026-11-27', 'debtor' => ['name' => 'Ditta'], 'remittance_information' => ['Stipendio']],
+            ['transaction_amount' => ['currency' => 'EUR', 'amount' => '9.99'], 'credit_debit_indicator' => 'DBIT', 'status' => 'PDNG', 'booking_date' => '2026-11-29'],
+        ]);
+        $this->ynab->method('findAccount')->willReturn(['id' => self::ACCOUNT, 'name' => 'Conto']);
+        $this->ynab->expects($this->once())->method('getTransactions')
+            ->with(self::PLAN, self::ACCOUNT, '2026-11-01', '2026-11-29')   // all dates (booking and value) ± 2
+            ->willReturn([['id' => 't1', 'date' => '2026-11-04', 'amount' => -45300, 'payee_name' => 'Esselunga', 'deleted' => false]]);
+
+        $stored = null;
+        $this->runs->method('insert')->willReturnCallback(static function (array $data) use (&$stored) {
+            $stored = $data;
+
+            return 8;
+        });
+
+        $run = $this->bankService($bank)->analyzeBank(self::bankAccount(), '2026-11-01', '2026-11-30', self::PLAN, self::ACCOUNT, 2);
+
+        $this->assertSame(8, $run['id']);
+        $this->assertSame(ImportRunModel::SOURCE_BANK, $stored['source']);
+        $this->assertNull($stored['profile_id']);
+        $this->assertSame('Credit Agricole Cariparma – Conto 010 …1234', $stored['filename']);
+        $this->assertSame('2026-11-03', $stored['date_from']);
+        $this->assertSame('2026-11-27', $stored['date_to']);
+        $this->assertSame(['rows' => 2, 'matched' => 1, 'to_move' => 0, 'missing' => 1, 'ynab_only' => 0], $stored['result_json']['summary']);
+        $this->assertSame(1500000, $stored['result_json']['missing'][0]['row']['amount_milli']);
+        $this->assertStringStartsWith('CI4:', $stored['result_json']['missing'][0]['row']['import_id']);
+        $this->assertStringContainsString('non ancora contabilizzati', $stored['result_json']['warnings'][0]);
+    }
+
+    public function testAnalyzeBankWithoutBookedMovements(): void
+    {
+        $bank = $this->createMock(EnableBankingClient::class);
+        $bank->method('getTransactions')->willReturn([]);
+        $this->ynab->method('findAccount')->willReturn(['id' => self::ACCOUNT, 'name' => 'Conto']);
+        $this->runs->expects($this->never())->method('insert');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->bankService($bank)->analyzeBank(self::bankAccount(), '2026-11-01', null, self::PLAN, self::ACCOUNT, 2);
+    }
+
+    public function testAnalyzeBankRejectsBadDates(): void
+    {
+        $bank = $this->createMock(EnableBankingClient::class);
+        $bank->expects($this->never())->method('getTransactions');
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->bankService($bank)->analyzeBank(self::bankAccount(), '2026-11-30', '2026-11-01', self::PLAN, self::ACCOUNT, 2);
+    }
+
+    public function testCommitAcceptsBankRuns(): void
+    {
+        $run           = $this->storedRun();
+        $run['source'] = ImportRunModel::SOURCE_BANK;
+        $this->runs->method('find')->willReturn($run);
+        $this->ynab->expects($this->once())->method('createTransactions')->willReturn(['transaction_ids' => ['x'], 'duplicate_import_ids' => []]);
+        $this->runs->method('update')->willReturn(true);
+
+        $this->assertSame(1, $this->service->commit(5, [2])['created']);
+    }
+
+    public function testSplitwiseRunsAreStillRejected(): void
+    {
+        $run           = $this->storedRun();
+        $run['source'] = ImportRunModel::SOURCE_SPLITWISE;
+        $this->runs->method('find')->willReturn($run);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->service->commit(5, [2]);
     }
 }
