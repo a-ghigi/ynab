@@ -31,7 +31,7 @@
                             data-plan="<?= esc($p['default_plan_id'] ?? '', 'attr') ?>"
                             data-account="<?= esc($p['default_account_id'] ?? '', 'attr') ?>"
                             data-holding="<?= esc($p['default_holding_account_id'] ?? '', 'attr') ?>"
-                            <?= set_select('profile_id', (string) $p['id']) ?>><?= esc($p['name']) ?></option>
+                            <?= (string) $p['id'] === $profileId ? 'selected' : '' ?>><?= esc($p['name']) ?></option>
                 <?php endforeach ?>
             </select>
         </label>

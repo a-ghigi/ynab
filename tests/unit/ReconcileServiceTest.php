@@ -457,6 +457,7 @@ final class ReconcileServiceTest extends CIUnitTestCase
         $this->assertSame(8, $run['id']);
         $this->assertSame(ImportRunModel::SOURCE_BANK, $stored['source']);
         $this->assertNull($stored['profile_id']);
+        $this->assertSame(3, $stored['bank_account_id']);
         $this->assertSame('Credit Agricole Cariparma – Conto 010 …1234', $stored['filename']);
         $this->assertSame('2026-11-03', $stored['date_from']);
         $this->assertSame('2026-11-27', $stored['date_to']);

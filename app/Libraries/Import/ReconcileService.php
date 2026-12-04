@@ -98,7 +98,8 @@ class ReconcileService
 
         return $this->analyzeRows($rows, $warnings, $planId, $account, $holding, $toleranceDays, [
             'source'     => ImportRunModel::SOURCE_BANK,
-            'profile_id' => null,
+            'profile_id'      => null,
+            'bank_account_id' => (int) $bankAccount['id'],
             'filename'   => mb_substr(BankAccountModel::label($bankAccount), 0, 255),
         ]);
     }

@@ -27,6 +27,7 @@ class Import extends BaseController
         }
 
         $bankAccount  = old('bank_account_id') ?? $this->request->getGet('bank_account_id');
+        $profileId    = old('profile_id') ?? $this->request->getGet('profile_id');
         $bankAccounts = model(BankAccountModel::class)->listWithSession();
         $config       = config(EnableBanking::class);
 
@@ -47,8 +48,9 @@ class Import extends BaseController
             'plans'        => $plans,
             'ynabError'    => $error,
             'tolerance'    => config(Ynab::class)->defaultToleranceDays,
-            'source'       => old('source') ?? ($bankAccount ? 'bank' : 'file'),
+            'source'       => old('source') ?? ($bankAccount || $this->request->getGet('source') === 'bank' ? 'bank' : 'file'),
             'bankAccount'  => (string) $bankAccount,
+            'profileId'    => (string) $profileId,
             'dateFrom'     => old('date_from') ?? ($selected['date_from'] ?? $config->defaultDateFrom(null)),
             'dateTo'       => old('date_to') ?? date('Y-m-d'),
         ]);
