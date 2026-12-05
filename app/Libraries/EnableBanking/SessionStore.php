@@ -51,16 +51,7 @@ class SessionStore
             if (empty($a['uid'])) {
                 continue;
             }
-            $row = [
-                'bank_session_id'     => $sessionId,
-                'uid'                 => (string) $a['uid'],
-                'identification_hash' => isset($a['identification_hash']) ? substr((string) $a['identification_hash'], 0, 128) : null,
-                'iban'                => isset($a['account_id']['iban']) ? substr((string) $a['account_id']['iban'], 0, 34) : null,
-                'name'                => isset($a['name']) ? mb_substr((string) $a['name'], 0, 200) : null,
-                'details'             => isset($a['details']) ? mb_substr((string) $a['details'], 0, 200) : null,
-                'currency'            => isset($a['currency']) ? substr((string) $a['currency'], 0, 3) : null,
-                'cash_account_type'   => isset($a['cash_account_type']) ? substr((string) $a['cash_account_type'], 0, 4) : null,
-            ];
+            $row = self::row($a, $sessionId);
 
             $known = $this->findKnown($row);
             if ($known !== null) {
@@ -73,6 +64,25 @@ class SessionStore
         }
 
         return $stored;
+    }
+
+    /**
+     * Columns of bank_accounts for an account of POST /sessions.
+     * The identification hash is kept whole: its first part only names the fields hashed,
+     * the same for every account identified the same way (e.g. a card and a PayPal account).
+     */
+    public static function row(array $a, int $sessionId): array
+    {
+        return [
+            'bank_session_id'     => $sessionId,
+            'uid'                 => (string) $a['uid'],
+            'identification_hash' => isset($a['identification_hash']) ? substr((string) $a['identification_hash'], 0, 512) : null,
+            'iban'                => isset($a['account_id']['iban']) ? substr((string) $a['account_id']['iban'], 0, 34) : null,
+            'name'                => isset($a['name']) ? mb_substr((string) $a['name'], 0, 200) : null,
+            'details'             => isset($a['details']) ? mb_substr((string) $a['details'], 0, 200) : null,
+            'currency'            => isset($a['currency']) ? substr((string) $a['currency'], 0, 3) : null,
+            'cash_account_type'   => isset($a['cash_account_type']) ? substr((string) $a['cash_account_type'], 0, 4) : null,
+        ];
     }
 
     private function findKnown(array $row): ?array
