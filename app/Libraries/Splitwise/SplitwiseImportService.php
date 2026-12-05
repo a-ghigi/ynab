@@ -4,6 +4,7 @@ namespace App\Libraries\Splitwise;
 
 use App\Libraries\Import\ReconcileService;
 use App\Libraries\Ynab\YnabClient;
+use App\Libraries\Ynab\YnabException;
 use App\Models\ImportRunModel;
 use App\Models\SplitwiseSettingsModel;
 use Config\Splitwise as SplitwiseConfig;
@@ -117,12 +118,14 @@ class SplitwiseImportService
             throw new InvalidArgumentException('Nessuna spesa selezionata da inserire');
         }
 
-        $ids        = [];
-        $duplicates = [];
+        $ids          = [];
+        $duplicates   = [];
+        $counterparts = [];
         foreach (array_chunk($payload, max(1, $this->ynabConfig->bulkChunkSize)) as $chunk) {
-            $data       = $this->ynab->createTransactions($run['plan_id'], $chunk);
-            $ids        = array_merge($ids, $data['transaction_ids'] ?? []);
-            $duplicates = array_merge($duplicates, $data['duplicate_import_ids'] ?? []);
+            $data         = $this->ynab->createTransactions($run['plan_id'], $chunk);
+            $ids          = array_merge($ids, $data['transaction_ids'] ?? []);
+            $duplicates   = array_merge($duplicates, $data['duplicate_import_ids'] ?? []);
+            $counterparts = array_merge($counterparts, self::transferCounterparts($data['transactions'] ?? [], (string) ($run['holding_account_id'] ?? '')));
         }
 
         $commit = [
@@ -131,7 +134,7 @@ class SplitwiseImportService
             'duplicate_import_ids' => $duplicates,
             'skipped'              => $skipped,
             'committed_at'         => date('Y-m-d H:i:s'),
-        ];
+        ] + $this->clearCounterparts($run['plan_id'], $counterparts);
 
         $result            = $run['result_json'];
         $result['commits'] = [...ReconcileService::commitsOf($result), $commit];
@@ -143,6 +146,59 @@ class SplitwiseImportService
         ]);
 
         return $commit;
+    }
+
+    /**
+     * Ids of the transactions YNAB created on the Splitwise account as the other side of a transfer
+     * (a whole transaction or a subtransaction of a split).
+     *
+     * @param list<array<string, mixed>> $transactions created transactions, as returned by the API
+     *
+     * @return list<string>
+     */
+    public static function transferCounterparts(array $transactions, string $swAccountId): array
+    {
+        if ($swAccountId === '') {
+            return [];
+        }
+        $ids = [];
+        foreach ($transactions as $tx) {
+            foreach ([$tx, ...($tx['subtransactions'] ?? [])] as $t) {
+                if (($t['transfer_account_id'] ?? null) === $swAccountId && ! empty($t['transfer_transaction_id'])) {
+                    $ids[] = (string) $t['transfer_transaction_id'];
+                }
+            }
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
+     * Gives the transfer counterparts on the Splitwise account the same `cleared` as the created
+     * transactions (YNAB creates them uncleared). A failure does not undo the import: it is reported.
+     *
+     * @param list<string> $ids
+     *
+     * @return array{counterparts_cleared?: int, counterparts_error?: string}
+     */
+    private function clearCounterparts(string $planId, array $ids): array
+    {
+        $cleared = $this->ynabConfig->defaultCleared;
+        if ($ids === [] || $cleared === 'uncleared') {
+            return [];
+        }
+
+        try {
+            $updated = 0;
+            foreach (array_chunk($ids, max(1, $this->ynabConfig->bulkChunkSize)) as $chunk) {
+                $data = $this->ynab->updateTransactions($planId, array_map(static fn (string $id) => ['id' => $id, 'cleared' => $cleared], $chunk));
+                $updated += count($data['transaction_ids'] ?? []);
+            }
+
+            return ['counterparts_cleared' => $updated];
+        } catch (YnabException $e) {
+            return ['counterparts_error' => $e->getMessage()];
+        }
     }
 
     /**

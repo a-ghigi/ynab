@@ -142,6 +142,60 @@ final class SplitwiseImportServiceTest extends CIUnitTestCase
         $this->assertSame([3], $commit['skipped']);
     }
 
+    public function testCommitClearsTransferCounterpartsOnSplitwise(): void
+    {
+        $this->runs->method('find')->willReturn([
+            'id' => 6, 'source' => 'splitwise', 'plan_id' => self::PLAN, 'holding_account_id' => self::SW, 'status' => 'analyzed', 'created_count' => 0,
+            'result_json' => [
+                'missing' => [['expense_id' => 1, 'insertable' => true, 'transactions' => [['account_id' => self::SRC, 'date' => '2026-11-10', 'amount' => -2000, 'import_id' => 'SW:1']]]],
+                'present' => [], 'commits' => [],
+            ],
+        ]);
+        $this->ynab->method('createTransactions')->willReturn([
+            'transaction_ids'      => ['a', 'b'],
+            'duplicate_import_ids' => [],
+            'transactions'         => [
+                // split: one subtransaction is a transfer to Splitwise
+                ['id' => 'a', 'subtransactions' => [
+                    ['id' => 'a1', 'transfer_account_id' => null, 'transfer_transaction_id' => null],
+                    ['id' => 'a2', 'transfer_account_id' => self::SW, 'transfer_transaction_id' => 'cp-a2'],
+                ]],
+                // whole transfer (settle up)
+                ['id' => 'b', 'transfer_account_id' => self::SW, 'transfer_transaction_id' => 'cp-b', 'subtransactions' => []],
+            ],
+        ]);
+        $this->ynab->expects($this->once())->method('updateTransactions')
+            ->with(self::PLAN, [['id' => 'cp-a2', 'cleared' => 'cleared'], ['id' => 'cp-b', 'cleared' => 'cleared']])
+            ->willReturn(['transaction_ids' => ['cp-a2', 'cp-b']]);
+
+        $commit = $this->service->commit(6, [1]);
+
+        $this->assertSame(2, $commit['counterparts_cleared']);
+    }
+
+    public function testCounterpartFailureDoesNotUndoTheImport(): void
+    {
+        $this->runs->method('find')->willReturn([
+            'id' => 7, 'source' => 'splitwise', 'plan_id' => self::PLAN, 'holding_account_id' => self::SW, 'status' => 'analyzed', 'created_count' => 0,
+            'result_json' => [
+                'missing' => [['expense_id' => 1, 'insertable' => true, 'transactions' => [['account_id' => self::SRC, 'date' => '2026-11-10', 'amount' => -2000, 'import_id' => 'SW:1']]]],
+                'present' => [], 'commits' => [],
+            ],
+        ]);
+        $this->ynab->method('createTransactions')->willReturn([
+            'transaction_ids' => ['b'], 'duplicate_import_ids' => [],
+            'transactions'    => [['id' => 'b', 'transfer_account_id' => self::SW, 'transfer_transaction_id' => 'cp-b']],
+        ]);
+        $this->ynab->method('updateTransactions')->willThrowException(new \App\Libraries\Ynab\YnabException('rate limit'));
+        $this->runs->expects($this->once())->method('update')
+            ->with(7, $this->callback(static fn (array $d) => $d['status'] === 'committed'));
+
+        $commit = $this->service->commit(7, [1]);
+
+        $this->assertSame(1, $commit['created']);
+        $this->assertSame('rate limit', $commit['counterparts_error']);
+    }
+
     public function testFileRunsAreRejected(): void
     {
         $this->runs->method('find')->willReturn(['id' => 5, 'source' => 'file', 'status' => 'analyzed']);
