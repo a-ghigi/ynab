@@ -27,13 +27,50 @@ class EnableBankingClient
      * Data of the user who is using the app right now (the real IP address and browser of
      * their request). With them the bank treats the access as made by the user, which is not
      * subject to the daily limit of unattended accesses (PSD2: usually 4 a day per account).
+     * A local address (the app opened on localhost or from the home network) is replaced by the
+     * public one: some banks (ING) require a valid Psu-Ip-Address and fail with an internal error.
      */
     public function setPsu(string $ipAddress, string $userAgent): void
     {
+        if ($ipAddress !== '' && ! self::isPublicIp($ipAddress)) {
+            $ipAddress = $this->publicIp() ?? $ipAddress;
+        }
+
         $this->psuHeaders = array_filter([
             'Psu-Ip-Address' => $ipAddress,
             'Psu-User-Agent' => mb_substr($userAgent, 0, 500),
         ], static fn (string $v) => $v !== '');
+    }
+
+    /** Public IP address of this connection, from config publicIpUrl (cached); null if unknown. */
+    public function publicIp(): ?string
+    {
+        if ($this->config->publicIpUrl === '') {
+            return null;
+        }
+        $key = 'enablebanking_public_ip';
+        $ip  = $this->cache?->get($key);
+        if (is_string($ip) && self::isPublicIp($ip)) {
+            return $ip;
+        }
+
+        try {
+            $response = $this->http->request('GET', $this->config->publicIpUrl, ['http_errors' => false, 'timeout' => 5]);
+            $ip       = trim((string) $response->getBody());
+        } catch (Throwable) {
+            return null;
+        }
+        if ($response->getStatusCode() !== 200 || ! self::isPublicIp($ip)) {
+            return null;
+        }
+        $this->cache?->save($key, $ip, 600);
+
+        return $ip;
+    }
+
+    private static function isPublicIp(string $ip): bool
+    {
+        return filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) !== false;
     }
 
     public function isConfigured(): bool

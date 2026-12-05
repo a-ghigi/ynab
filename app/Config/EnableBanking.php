@@ -51,6 +51,12 @@ class EnableBanking extends BaseConfig
     /** Only transactions in this currency are imported. */
     public string $currency = 'EUR';
 
+    /**
+     * Service answering the public IP address as plain text, used for the Psu-Ip-Address header
+     * when the app is opened from a local address. Empty = never asked.
+     */
+    public string $publicIpUrl = 'https://api.ipify.org';
+
     /** HTTP timeout in seconds. */
     public int $timeout = 60;
 

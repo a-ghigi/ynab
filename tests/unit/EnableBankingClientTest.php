@@ -121,6 +121,27 @@ final class EnableBankingClientTest extends CIUnitTestCase
         $this->assertContains('Psu-User-Agent: Mozilla/5.0', $this->sent[1][CURLOPT_HTTPHEADER]);
     }
 
+    public function testLocalPsuAddressIsReplacedByThePublicOne(): void
+    {
+        $client = $this->client(["HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\n\r\n83.136.105.42", self::http(200, ['transactions' => []])]);
+
+        $client->setPsu('127.0.0.1', 'Mozilla/5.0');
+        $this->assertSame('https://api.ipify.org', $this->sent[0][CURLOPT_URL]);
+
+        $client->getTransactions('uid-1', '2026-09-01');
+        $this->assertContains('Psu-Ip-Address: 83.136.105.42', $this->sent[1][CURLOPT_HTTPHEADER]);
+    }
+
+    public function testLocalPsuAddressIsKeptWhenThePublicOneIsUnknown(): void
+    {
+        $client = $this->client(["HTTP/1.1 500 X\r\n\r\n", self::http(200, ['transactions' => []])]);
+
+        $client->setPsu('192.168.1.5', 'Mozilla/5.0');
+        $client->getTransactions('uid-1', '2026-09-01');
+
+        $this->assertContains('Psu-Ip-Address: 192.168.1.5', $this->sent[1][CURLOPT_HTTPHEADER]);
+    }
+
     public function testStartAuthSendsBankAndRedirect(): void
     {
         $client = $this->client([self::http(200, ['url' => 'https://bank.example/auth', 'authorization_id' => 'x'])]);
