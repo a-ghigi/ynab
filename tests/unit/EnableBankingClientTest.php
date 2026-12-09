@@ -109,6 +109,31 @@ final class EnableBankingClientTest extends CIUnitTestCase
         $this->assertNotEmpty(preg_grep('/^Authorization: Bearer [\w-]+\.[\w-]+\.[\w-]+$/', $this->sent[0][CURLOPT_HTTPHEADER]));
     }
 
+    public function testMonthsCoverThePeriod(): void
+    {
+        $this->assertSame([
+            ['2026-10-10', '2026-10-31'],
+            ['2026-11-01', '2026-11-30'],
+            ['2026-12-01', '2026-12-09'],
+        ], EnableBankingClient::months('2026-10-10', '2026-12-09'));
+        $this->assertSame([['2026-12-01', '2026-12-09']], EnableBankingClient::months('2026-12-01', '2026-12-09'));
+        $this->assertSame([], EnableBankingClient::months('2026-12-10', '2026-12-09'));
+    }
+
+    public function testTransactionsByMonthReadEveryMonthOnce(): void
+    {
+        $client = $this->client([
+            self::http(200, ['transactions' => [['entry_reference' => 'oct']], 'continuation_key' => null]),
+            self::http(200, ['transactions' => [['entry_reference' => 'nov'], ['entry_reference' => 'oct']], 'continuation_key' => null]),
+        ]);
+
+        $txs = $client->getTransactionsByMonth('uid-1', '2026-10-15', '2026-11-20');
+
+        $this->assertSame(['oct', 'nov'], array_column($txs, 'entry_reference'));
+        $this->assertStringEndsWith('?date_from=2026-10-15&date_to=2026-10-31', $this->sent[0][CURLOPT_URL]);
+        $this->assertStringEndsWith('?date_from=2026-11-01&date_to=2026-11-20', $this->sent[1][CURLOPT_URL]);
+    }
+
     public function testPsuHeadersAreSentWhenTheUserIsPresent(): void
     {
         $client = $this->client([self::http(200, ['transactions' => []]), self::http(200, ['transactions' => []])]);

@@ -35,8 +35,9 @@ class EnableBanking extends BaseConfig
     public int $defaultDaysBack = 89;
 
     /**
-     * Same, for cards (cash_account_type CARD). Fineco answers an empty list for card transactions
-     * when the start date is too far back: 64 days work, 89 do not.
+     * Same, for cards (cash_account_type CARD). Fineco answers card transactions one calendar month
+     * at a time (cards are read month by month) and an empty list for months too far back:
+     * September was no longer available on 2026-12-04.
      */
     public int $cardDaysBack = 60;
 

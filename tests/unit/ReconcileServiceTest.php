@@ -520,6 +520,17 @@ final class ReconcileServiceTest extends CIUnitTestCase
         }
     }
 
+    public function testAnalyzeBankReadsCardsMonthByMonth(): void
+    {
+        $bank = $this->createMock(EnableBankingClient::class);
+        $bank->expects($this->never())->method('getTransactions');
+        $bank->expects($this->once())->method('getTransactionsByMonth')->with('uid-1', '2026-11-01', '2026-12-09')->willReturn([]);
+        $this->ynab->method('findAccount')->willReturn(['id' => self::ACCOUNT, 'name' => 'Carta']);
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->bankService($bank)->analyzeBank(['cash_account_type' => 'CARD'] + self::bankAccount(), '2026-11-01', '2026-12-09', self::PLAN, self::ACCOUNT, 2);
+    }
+
     public function testAnalyzeBankRejectsBadDates(): void
     {
         $bank = $this->createMock(EnableBankingClient::class);

@@ -88,7 +88,11 @@ class ReconcileService
 
         [$account, $holding] = $this->resolveAccounts($planId, $accountId, $holdingAccountId, $toleranceDays);
 
-        [$rows, $warnings] = $this->bankMapper->toRows($this->bank->getTransactions($bankAccount['uid'], $dateFrom, $dateTo));
+        // cards: Fineco answers only the month of date_from, so the period is read month by month
+        $transactions = ($bankAccount['cash_account_type'] ?? null) === 'CARD'
+            ? $this->bank->getTransactionsByMonth($bankAccount['uid'], $dateFrom, $dateTo)
+            : $this->bank->getTransactions($bankAccount['uid'], $dateFrom, $dateTo);
+        [$rows, $warnings] = $this->bankMapper->toRows($transactions);
         if ($rows === []) {
             // nothing at all: some banks (Fineco cards) answer an empty list, not an error, when date_from is too far back
             $hint = $warnings === []

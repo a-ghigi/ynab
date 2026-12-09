@@ -64,7 +64,7 @@ Legge i movimenti direttamente dal conto (es. Credit Agricole Cariparma) tramite
 2. In **Banche** scegli la banca e premi *Collega*: autorizzi l'accesso sul sito della banca (vale fino a 90 giorni) e torni all'app. Se il redirect non raggiunge l'app, incolla l'URL a cui sei stato rimandato in *Il redirect non torna all'app?*. Una sessione già salvata su file (risposta di `POST /sessions`) si carica con `php spark enablebanking:import-session file.json`.
 3. In **Importa** scegli *Conto bancario*, il conto, il periodo (default ultimi 90 giorni) e gli account YNAB. Il report e la conferma sono gli stessi dell'import da file. Gli account YNAB scelti diventano i default del conto.
 
-Sono importati solo i movimenti contabilizzati (`BOOK`) in EUR. Data = data contabile, con la data valuta come seconda data per il match. Beneficiario = creditore (uscite) o debitore (entrate), oppure la causale se manca; memo = causale. Quando il consenso scade la pagina Banche lo segnala: basta ricollegare la banca, i conti mantengono le impostazioni.
+Sono importati solo i movimenti contabilizzati (`BOOK`) in EUR. Data = data contabile (o, se manca, data dell'operazione), con la data valuta come seconda data per il match. Le carte (`CARD`) sono lette un mese di calendario alla volta, una richiesta per mese: Fineco per una carta restituisce solo il mese della data iniziale. La data iniziale proposta per le carte è più vicina (60 giorni), perché i mesi troppo vecchi tornano vuoti. Beneficiario = creditore (uscite) o debitore (entrate), oppure la causale se manca; memo = causale. Quando il consenso scade la pagina Banche lo segnala: basta ricollegare la banca, i conti mantengono le impostazioni.
 
 ## API JSON
 

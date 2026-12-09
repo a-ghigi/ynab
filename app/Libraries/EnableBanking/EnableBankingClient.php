@@ -5,6 +5,7 @@ namespace App\Libraries\EnableBanking;
 use CodeIgniter\Cache\CacheInterface;
 use CodeIgniter\HTTP\CURLRequest;
 use Config\EnableBanking as EnableBankingConfig;
+use DateTimeImmutable;
 use Throwable;
 
 /**
@@ -176,6 +177,50 @@ class EnableBankingClient
         } while ($key !== null && $key !== '');
 
         return $transactions;
+    }
+
+    /**
+     * Same as getTransactions(), one request per calendar month. Fineco answers for a card only the
+     * transactions of the month of date_from, whatever date_to is: the period is read month by month.
+     * A transaction returned twice (same entry_reference) is kept once.
+     */
+    public function getTransactionsByMonth(string $accountUid, string $dateFrom, ?string $dateTo = null): array
+    {
+        $transactions = [];
+        $seen         = [];
+        foreach (self::months($dateFrom, $dateTo ?? date('Y-m-d')) as [$from, $to]) {
+            foreach ($this->getTransactions($accountUid, $from, $to) as $t) {
+                $key = (string) ($t['entry_reference'] ?? $t['transaction_id'] ?? '');
+                if ($key !== '') {
+                    if (isset($seen[$key])) {
+                        continue;
+                    }
+                    $seen[$key] = true;
+                }
+                $transactions[] = $t;
+            }
+        }
+
+        return $transactions;
+    }
+
+    /**
+     * Calendar months covering [from, to], each cut to the period: [[from, to], ...] (Y-m-d).
+     *
+     * @return list<array{0: string, 1: string}>
+     */
+    public static function months(string $from, string $to): array
+    {
+        $months = [];
+        $start  = new DateTimeImmutable($from);
+        $end    = new DateTimeImmutable($to);
+        while ($start <= $end) {
+            $monthEnd = $start->modify('last day of this month');
+            $months[] = [$start->format('Y-m-d'), min($monthEnd, $end)->format('Y-m-d')];
+            $start    = $monthEnd->modify('+1 day');
+        }
+
+        return $months;
     }
 
     /**
