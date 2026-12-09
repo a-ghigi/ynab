@@ -59,6 +59,7 @@ class Import extends BaseApiController
                 (string) $this->request->getPost('account_id'),
                 $tolerance === null || $tolerance === '' ? config(Ynab::class)->defaultToleranceDays : (int) $tolerance,
                 (string) $this->request->getPost('holding_account_id'),
+                filter_var($this->request->getPost('flag_red'), FILTER_VALIDATE_BOOLEAN),
             );
 
             return $this->respondCreated(['run' => $this->present($run)]);
@@ -96,6 +97,7 @@ class Import extends BaseApiController
                 (string) $input['account_id'],
                 $tolerance === null || $tolerance === '' ? config(Ynab::class)->defaultToleranceDays : (int) $tolerance,
                 (string) ($input['holding_account_id'] ?? ''),
+                filter_var($input['flag_red'] ?? false, FILTER_VALIDATE_BOOLEAN),
             );
 
             return $this->respondCreated(['run' => $this->present($run)]);

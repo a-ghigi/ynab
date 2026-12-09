@@ -193,6 +193,30 @@ final class ReconcileServiceTest extends CIUnitTestCase
         $this->assertSame(1, $this->service->commit(5, [2])['created']);
     }
 
+    public function testCommitFlagsCreatedRowsWhenTheRunAsksIt(): void
+    {
+        $run                            = $this->storedRun();
+        $run['result_json']['flag_red'] = true;
+        $this->runs->method('find')->willReturn($run);
+        $this->runs->method('update')->willReturn(true);
+        $this->ynab->expects($this->once())->method('createTransactions')
+            ->with(self::PLAN, $this->callback(static fn (array $txs) => ($txs[0]['flag_color'] ?? null) === 'red'))
+            ->willReturn(['transaction_ids' => ['x'], 'duplicate_import_ids' => []]);
+
+        $this->service->commit(5, [2]);
+    }
+
+    public function testCommitLeavesTheFlagUnsetByDefault(): void
+    {
+        $this->runs->method('find')->willReturn($this->storedRun());
+        $this->runs->method('update')->willReturn(true);
+        $this->ynab->expects($this->once())->method('createTransactions')
+            ->with(self::PLAN, $this->callback(static fn (array $txs) => ! array_key_exists('flag_color', $txs[0])))
+            ->willReturn(['transaction_ids' => ['x'], 'duplicate_import_ids' => []]);
+
+        $this->service->commit(5, [2]);
+    }
+
     public function testAnalyzeMovesRedFlaggedHoldingTransactions(): void
     {
         $holdingId = '33333333-3333-3333-3333-333333333333';

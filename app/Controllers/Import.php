@@ -91,10 +91,14 @@ class Import extends BaseController
                 (string) $this->request->getPost('account_id'),
                 (int) $this->request->getPost('tolerance'),
                 (string) $this->request->getPost('holding_account_id'),
+                $this->flagRed(),
             );
         } catch (InvalidArgumentException|YnabException $e) {
             return redirect()->back()->withInput()->with('error', $e->getMessage());
         }
+
+        // the red flag choice becomes the default of the profile
+        model(ImportProfileModel::class)->update($profile['id'], ['default_flag_red' => (int) $this->flagRed()]);
 
         return redirect()->to('import/' . $run['id']);
     }
@@ -139,6 +143,7 @@ class Import extends BaseController
                 $accountId,
                 (int) $this->request->getPost('tolerance'),
                 $holdingId,
+                $this->flagRed(),
             );
         } catch (InvalidArgumentException|YnabException|EnableBankingException $e) {
             return redirect()->back()->withInput()->with('error', $e->getMessage());
@@ -149,9 +154,16 @@ class Import extends BaseController
             'default_plan_id'            => $planId,
             'default_account_id'         => $accountId,
             'default_holding_account_id' => $holdingId !== '' ? $holdingId : null,
+            'default_flag_red'           => (int) $this->flagRed(),
         ]);
 
         return redirect()->to('import/' . $run['id']);
+    }
+
+    /** "Flag rosso sui movimenti creati" checkbox. */
+    private function flagRed(): bool
+    {
+        return (string) $this->request->getPost('flag_red') === '1';
     }
 
     public function show(int $id)

@@ -31,6 +31,7 @@
                             data-plan="<?= esc($p['default_plan_id'] ?? '', 'attr') ?>"
                             data-account="<?= esc($p['default_account_id'] ?? '', 'attr') ?>"
                             data-holding="<?= esc($p['default_holding_account_id'] ?? '', 'attr') ?>"
+                            data-flag-red="<?= empty($p['default_flag_red']) ? '0' : '1' ?>"
                             <?= (string) $p['id'] === $profileId ? 'selected' : '' ?>><?= esc($p['name']) ?></option>
                 <?php endforeach ?>
             </select>
@@ -48,6 +49,7 @@
                             data-plan="<?= esc($a['default_plan_id'] ?? '', 'attr') ?>"
                             data-account="<?= esc($a['default_account_id'] ?? '', 'attr') ?>"
                             data-holding="<?= esc($a['default_holding_account_id'] ?? '', 'attr') ?>"
+                            data-flag-red="<?= empty($a['default_flag_red']) ? '0' : '1' ?>"
                             data-date-from="<?= esc($a['date_from'], 'attr') ?>"
                             <?= (string) $a['id'] === $bankAccount ? 'selected' : '' ?>
                             <?= $expired ? 'disabled' : '' ?>><?= esc(\App\Models\BankAccountModel::label($a)) ?><?= $expired ? ' (consenso scaduto)' : '' ?></option>
@@ -89,6 +91,12 @@
             <option value="">—</option>
         </select>
         <small>I movimenti con flag rosso in questo account che corrispondono a righe importate vengono proposti per lo spostamento sull'account YNAB scelto sopra, invece di crearne di nuovi.</small>
+    </label>
+
+    <label>
+        <input type="checkbox" name="flag_red" value="1" id="flag-red" <?= old('flag_red') === '1' ? 'checked' : '' ?>>
+        Flag rosso sui movimenti creati
+        <small class="muted">per spostarli poi con un altro import che usa questo account come account di appoggio (es. PayPal in "Da assegnare", poi spostati dall'import della carta)</small>
     </label>
 
     <div class="grid">
@@ -136,6 +144,9 @@
     function applyDefaults() {
         const select = selects[source()];
         const opt = select && select.selectedOptions[0];
+        if (opt && opt.dataset.flagRed !== undefined) {
+            document.getElementById('flag-red').checked = opt.dataset.flagRed === '1';
+        }
         if (opt && opt.dataset.plan) {
             plan.value = opt.dataset.plan;
             account.dataset.selected = opt.dataset.account || '';

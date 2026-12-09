@@ -13,7 +13,7 @@ class ImportProfileModel extends Model
         'name', 'file_type', 'delimiter', 'enclosure', 'encoding', 'skip_rows', 'has_header',
         'col_date', 'col_check_date', 'date_format', 'amount_mode', 'col_amount', 'col_debit', 'col_credit',
         'invert_sign', 'decimal_sep', 'thousands_sep', 'col_payee', 'col_memo',
-        'default_plan_id', 'default_account_id', 'default_holding_account_id',
+        'default_plan_id', 'default_account_id', 'default_holding_account_id', 'default_flag_red',
     ];
     protected array $casts = [
         'id'          => 'int',

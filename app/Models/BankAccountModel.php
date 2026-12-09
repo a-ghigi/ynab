@@ -16,7 +16,7 @@ class BankAccountModel extends Model
     protected $useTimestamps = true;
     protected $allowedFields = [
         'bank_session_id', 'uid', 'identification_hash', 'iban', 'name', 'details', 'currency', 'cash_account_type',
-        'default_plan_id', 'default_account_id', 'default_holding_account_id',
+        'default_plan_id', 'default_account_id', 'default_holding_account_id', 'default_flag_red',
     ];
     protected array $casts = [
         'id'              => 'int',

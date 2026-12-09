@@ -40,6 +40,7 @@ class ReconcileService
         string $accountId,
         int $toleranceDays,
         ?string $holdingAccountId = null,
+        bool $flagRed = false,
     ): array {
         [$account, $holding] = $this->resolveAccounts($planId, $accountId, $holdingAccountId, $toleranceDays);
 
@@ -50,7 +51,7 @@ class ReconcileService
             );
         }
 
-        return $this->analyzeRows($parsed->rows, $parsed->warnings, $planId, $account, $holding, $toleranceDays, [
+        return $this->analyzeRows($parsed->rows, $parsed->warnings, $planId, $account, $holding, $toleranceDays, $flagRed, [
             'source'     => ImportRunModel::SOURCE_FILE,
             'profile_id' => $profile['id'] ?? null,
             'filename'   => mb_substr($originalName, 0, 255),
@@ -72,6 +73,7 @@ class ReconcileService
         string $accountId,
         int $toleranceDays,
         ?string $holdingAccountId = null,
+        bool $flagRed = false,
     ): array {
         if ($this->bank === null || $this->bankMapper === null) {
             throw new InvalidArgumentException('Import da banca non disponibile');
@@ -96,7 +98,7 @@ class ReconcileService
             throw new InvalidArgumentException('Nessun movimento contabilizzato dalla banca nel periodo. ' . implode(' ', $hint));
         }
 
-        return $this->analyzeRows($rows, $warnings, $planId, $account, $holding, $toleranceDays, [
+        return $this->analyzeRows($rows, $warnings, $planId, $account, $holding, $toleranceDays, $flagRed, [
             'source'     => ImportRunModel::SOURCE_BANK,
             'profile_id'      => null,
             'bank_account_id' => (int) $bankAccount['id'],
@@ -139,7 +141,7 @@ class ReconcileService
      * @param list<string>       $warnings
      * @param array              $meta     source, profile_id, filename
      */
-    private function analyzeRows(array $rows, array $warnings, string $planId, array $account, ?array $holding, int $toleranceDays, array $meta): array
+    private function analyzeRows(array $rows, array $warnings, string $planId, array $account, ?array $holding, int $toleranceDays, bool $flagRed, array $meta): array
     {
         StatementRow::assignImportIds($rows, $account['id']);
 
@@ -149,6 +151,8 @@ class ReconcileService
         $result             = $this->reconcile($rows, $planId, $account['id'], $holding['id'] ?? null, $toleranceDays);
         $result['warnings'] = $warnings;
         $result['commits']  = [];
+        // created transactions get the red flag, to be moved later from a holding account
+        $result['flag_red'] = $flagRed;
 
         $data = $meta + [
             'plan_id'        => $planId,
@@ -204,6 +208,7 @@ class ReconcileService
         $result   = $this->reconcile($rows, $run['plan_id'], $run['account_id'], $run['holding_account_id'] ?? null, (int) $run['tolerance_days']);
 
         $result['warnings']     = $previous['warnings'] ?? [];
+        $result['flag_red']     = (bool) ($previous['flag_red'] ?? false);
         $result['commits']      = self::commitsOf($previous);
         $result['refreshed_at'] = date('Y-m-d H:i:s');
 
@@ -300,7 +305,7 @@ class ReconcileService
 
                 continue;
             }
-            $payload[] = $this->toYnabTransaction($row, $run['account_id']);
+            $payload[] = $this->toYnabTransaction($row, $run['account_id'], (bool) ($run['result_json']['flag_red'] ?? false));
         }
 
         $wantedMoves = array_flip(array_map('intval', $moveIndexes));
@@ -416,12 +421,12 @@ class ReconcileService
         return [$ok, $failed];
     }
 
-    public function toYnabTransaction(array $row, string $accountId): array
+    public function toYnabTransaction(array $row, string $accountId, bool $flagRed = false): array
     {
         $payee = $row['payee'] !== '' ? mb_substr($row['payee'], 0, 200) : null;
         $memo  = $row['memo'] !== '' ? mb_substr($row['memo'], 0, 500) : null;
 
-        return [
+        return ($flagRed ? ['flag_color' => TransactionMatcher::HOLDING_FLAG] : []) + [
             'account_id' => $accountId,
             'date'       => $row['date'],
             'amount'     => (int) $row['amount_milli'],
