@@ -12,6 +12,8 @@
         td.date { white-space: nowrap; }
         .neg { color: #c62828; } .pos { color: #2e7d32; }
         .muted { color: var(--pico-muted-color); font-size: .85em; }
+        /* help text under a checkbox: Pico styles it only after text inputs */
+        .checkbox-help { display: block; margin: calc(var(--pico-spacing) * -.5) 0 var(--pico-spacing); color: var(--pico-muted-color); }
         .badge { display:inline-block; padding:.1em .5em; border-radius:.4em; font-size:.8em; background: var(--pico-secondary-background); color: var(--pico-secondary-inverse); }
         .flash-error { border-left: 4px solid #c62828; padding-left: 1em; }
         .flash-ok { border-left: 4px solid #2e7d32; padding-left: 1em; }

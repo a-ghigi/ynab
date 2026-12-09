@@ -94,10 +94,10 @@
     </label>
 
     <label>
-        <input type="checkbox" name="flag_red" value="1" id="flag-red" <?= old('flag_red') === '1' ? 'checked' : '' ?>>
+        <input type="checkbox" name="flag_red" value="1" id="flag-red" aria-describedby="flag-red-help" <?= old('flag_red') === '1' ? 'checked' : '' ?>>
         Flag rosso sui movimenti creati
-        <small class="muted">per spostarli poi con un altro import che usa questo account come account di appoggio (es. PayPal in "Da assegnare", poi spostati dall'import della carta)</small>
     </label>
+    <small class="checkbox-help" id="flag-red-help">Così un import successivo, con questo account come account di appoggio, può spostarli. Esempio: PayPal importato in "Da assegnare", poi spostato sulla carta dall'import della carta di credito.</small>
 
     <div class="grid">
         <?php if ($profiles !== []): ?>
