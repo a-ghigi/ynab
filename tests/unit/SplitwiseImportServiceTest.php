@@ -133,7 +133,7 @@ final class SplitwiseImportServiceTest extends CIUnitTestCase
             ->with(self::PLAN, $this->callback(static fn (array $p) => array_column($p, 'import_id') === ['SW:1', 'SW:1:sw']
                 // source account: cleared later by its statement import; Splitwise account: cleared now
                 && $p[0]['cleared'] === 'uncleared' && $p[1]['cleared'] === 'cleared'
-                && $p[0]['approved'] === false && $p[0]['flag_color'] === 'red'))
+                && $p[0]['approved'] === false && $p[1]['approved'] === true && $p[0]['flag_color'] === 'red'))
             ->willReturn(['transaction_ids' => ['a', 'b'], 'duplicate_import_ids' => []]);
         $this->runs->expects($this->once())->method('update')
             ->with(5, $this->callback(static fn (array $d) => $d['status'] === 'committed' && $d['created_count'] === 2));
@@ -167,7 +167,7 @@ final class SplitwiseImportServiceTest extends CIUnitTestCase
             ],
         ]);
         $this->ynab->expects($this->once())->method('updateTransactions')
-            ->with(self::PLAN, [['id' => 'cp-a2', 'cleared' => 'cleared'], ['id' => 'cp-b', 'cleared' => 'cleared']])
+            ->with(self::PLAN, [['id' => 'cp-a2', 'cleared' => 'cleared', 'approved' => true], ['id' => 'cp-b', 'cleared' => 'cleared', 'approved' => true]])
             ->willReturn(['transaction_ids' => ['cp-a2', 'cp-b']]);
 
         $commit = $this->service->commit(6, [1]);

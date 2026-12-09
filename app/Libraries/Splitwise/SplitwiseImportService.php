@@ -109,8 +109,9 @@ class SplitwiseImportService
             }
             foreach ($entry['transactions'] as $tx) {
                 $payload[] = $tx + [
-                    'cleared'  => $this->clearedFor($tx, $run),
-                    'approved' => $this->ynabConfig->defaultApproved,
+                    'cleared'  => self::onSource($tx, $run) ? 'uncleared' : $this->ynabConfig->defaultCleared,
+                    // approved only on the Splitwise account, never on the source account
+                    'approved' => ! self::onSource($tx, $run),
                 ];
             }
         }
@@ -149,15 +150,15 @@ class SplitwiseImportService
     }
 
     /**
-     * The source account (a card, a bank account) is cleared later by the import of its statement:
-     * there the transactions start uncleared, splits included. On the Splitwise account Splitwise
-     * itself is the statement, so they get the default (cleared).
+     * Whether a transaction is on the source account (a card, a bank account): there it is confirmed
+     * later by the import of its statement, so it starts uncleared and not approved, splits
+     * included. On the Splitwise account Splitwise itself is the statement: cleared and approved.
      */
-    private function clearedFor(array $tx, array $run): string
+    private static function onSource(array $tx, array $run): bool
     {
         $source = (string) ($run['account_id'] ?? '');
 
-        return $source !== '' && ($tx['account_id'] ?? null) === $source ? 'uncleared' : $this->ynabConfig->defaultCleared;
+        return $source !== '' && ($tx['account_id'] ?? null) === $source;
     }
 
     /**
@@ -186,8 +187,9 @@ class SplitwiseImportService
     }
 
     /**
-     * Gives the transfer counterparts on the Splitwise account the same `cleared` as the created
-     * transactions (YNAB creates them uncleared). A failure does not undo the import: it is reported.
+     * Transfer counterparts on the Splitwise account: cleared (default) and approved, like the other
+     * transactions created there (YNAB creates them uncleared and not approved). A failure does not
+     * undo the import: it is reported.
      *
      * @param list<string> $ids
      *
@@ -195,15 +197,15 @@ class SplitwiseImportService
      */
     private function clearCounterparts(string $planId, array $ids): array
     {
-        $cleared = $this->ynabConfig->defaultCleared;
-        if ($ids === [] || $cleared === 'uncleared') {
+        if ($ids === []) {
             return [];
         }
+        $changes = ['cleared' => $this->ynabConfig->defaultCleared, 'approved' => true];
 
         try {
             $updated = 0;
             foreach (array_chunk($ids, max(1, $this->ynabConfig->bulkChunkSize)) as $chunk) {
-                $data = $this->ynab->updateTransactions($planId, array_map(static fn (string $id) => ['id' => $id, 'cleared' => $cleared], $chunk));
+                $data = $this->ynab->updateTransactions($planId, array_map(static fn (string $id) => ['id' => $id] + $changes, $chunk));
                 $updated += count($data['transaction_ids'] ?? []);
             }
 

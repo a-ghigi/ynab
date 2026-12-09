@@ -52,7 +52,7 @@ Ogni spesa diventa uno o più movimenti con data della spesa (fuso Europe/Rome),
 | P = 0 | −Q sul conto Splitwise |
 | rimborso | trasferimento fra conto Splitwise e conto sorgente (+ se ricevuto, − se pagato) |
 
-Sul conto sorgente i movimenti nascono *uncleared*, split compresi: li conferma l'import dell'estratto conto di quel conto. Sul conto Splitwise sono *cleared*, comprese le controparti dei trasferimenti, perché lì l'estratto conto è Splitwise stesso.
+Sul conto sorgente i movimenti nascono *uncleared* e non approvati, split compresi: li conferma l'import dell'estratto conto di quel conto. Sul conto Splitwise sono *cleared* e approvati, comprese le controparti dei trasferimenti, perché lì l'estratto conto è Splitwise stesso.
 
 Le spese cancellate, quelle che non ti coinvolgono e quelle in una valuta diversa da EUR vengono ignorate. Una spesa risulta *già su YNAB* se una transazione del plan, su qualunque conto, ha `import_id` `SW:{id}` o `Splitwise ({id})` nel memo (anche di uno split). Non c'è match per importo e data, quindi le spese registrate senza l'id Splitwise (a mano o dall'import dell'estratto conto) vengono create di nuovo.
 

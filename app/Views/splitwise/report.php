@@ -48,9 +48,9 @@ $account = static fn (?string $id): string => esc($accounts[$id] ?? (string) $id
 <?php foreach ($commits as $commit): ?>
     <article>
         <strong>Conferma del <?= esc($commit['committed_at']) ?>:</strong>
-        <?= $commit['created'] ?> movimenti creati su YNAB<?php if ($commit['duplicate_import_ids']): ?>, <?= count($commit['duplicate_import_ids']) ?> già presenti (import_id duplicato)<?php endif ?><?php if (! empty($commit['counterparts_cleared'])): ?>, <?= $commit['counterparts_cleared'] ?> trasferimenti marcati cleared sul conto <?= esc($run['holding_account_name'] ?? 'Splitwise') ?><?php endif ?>.
+        <?= $commit['created'] ?> movimenti creati su YNAB<?php if ($commit['duplicate_import_ids']): ?>, <?= count($commit['duplicate_import_ids']) ?> già presenti (import_id duplicato)<?php endif ?><?php if (! empty($commit['counterparts_cleared'])): ?>, <?= $commit['counterparts_cleared'] ?> trasferimenti marcati cleared e approvati sul conto <?= esc($run['holding_account_name'] ?? 'Splitwise') ?><?php endif ?>.
         <?php if (! empty($commit['counterparts_error'])): ?>
-            <p class="flash-error">Trasferimenti non marcati cleared sul conto <?= esc($run['holding_account_name'] ?? 'Splitwise') ?>: <?= esc($commit['counterparts_error']) ?>. Le transazioni sono state create: marcarli a mano.</p>
+            <p class="flash-error">Trasferimenti non marcati cleared e approvati sul conto <?= esc($run['holding_account_name'] ?? 'Splitwise') ?>: <?= esc($commit['counterparts_error']) ?>. Le transazioni sono state create: marcarli a mano.</p>
         <?php endif ?>
     </article>
 <?php endforeach ?>
