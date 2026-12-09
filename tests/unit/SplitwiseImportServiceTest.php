@@ -117,12 +117,12 @@ final class SplitwiseImportServiceTest extends CIUnitTestCase
 
     public function testCommitCreatesSelectedTransactionsWithDefaults(): void
     {
-        $tx = static fn (string $importId) => ['account_id' => self::SRC, 'date' => '2026-11-10', 'amount' => -1000, 'flag_color' => 'red', 'import_id' => $importId];
+        $tx = static fn (string $importId, string $account = self::SRC) => ['account_id' => $account, 'date' => '2026-11-10', 'amount' => -1000, 'flag_color' => 'red', 'import_id' => $importId];
         $this->runs->method('find')->willReturn([
-            'id' => 5, 'source' => 'splitwise', 'plan_id' => self::PLAN, 'status' => 'analyzed', 'created_count' => 0,
+            'id' => 5, 'source' => 'splitwise', 'plan_id' => self::PLAN, 'account_id' => self::SRC, 'holding_account_id' => self::SW, 'status' => 'analyzed', 'created_count' => 0,
             'result_json' => [
                 'missing' => [
-                    ['expense_id' => 1, 'insertable' => true, 'transactions' => [$tx('SW:1'), $tx('SW:1:sw')]],
+                    ['expense_id' => 1, 'insertable' => true, 'transactions' => [$tx('SW:1'), $tx('SW:1:sw', self::SW)]],
                     ['expense_id' => 2, 'insertable' => true, 'transactions' => [$tx('SW:2')]],
                     ['expense_id' => 3, 'insertable' => false, 'transactions' => [$tx('SW:3')]],
                 ],
@@ -131,7 +131,9 @@ final class SplitwiseImportServiceTest extends CIUnitTestCase
         ]);
         $this->ynab->expects($this->once())->method('createTransactions')
             ->with(self::PLAN, $this->callback(static fn (array $p) => array_column($p, 'import_id') === ['SW:1', 'SW:1:sw']
-                && $p[0]['cleared'] === 'cleared' && $p[0]['approved'] === false && $p[0]['flag_color'] === 'red'))
+                // source account: cleared later by its statement import; Splitwise account: cleared now
+                && $p[0]['cleared'] === 'uncleared' && $p[1]['cleared'] === 'cleared'
+                && $p[0]['approved'] === false && $p[0]['flag_color'] === 'red'))
             ->willReturn(['transaction_ids' => ['a', 'b'], 'duplicate_import_ids' => []]);
         $this->runs->expects($this->once())->method('update')
             ->with(5, $this->callback(static fn (array $d) => $d['status'] === 'committed' && $d['created_count'] === 2));

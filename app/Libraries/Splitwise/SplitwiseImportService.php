@@ -109,7 +109,7 @@ class SplitwiseImportService
             }
             foreach ($entry['transactions'] as $tx) {
                 $payload[] = $tx + [
-                    'cleared'  => $this->ynabConfig->defaultCleared,
+                    'cleared'  => $this->clearedFor($tx, $run),
                     'approved' => $this->ynabConfig->defaultApproved,
                 ];
             }
@@ -146,6 +146,18 @@ class SplitwiseImportService
         ]);
 
         return $commit;
+    }
+
+    /**
+     * The source account (a card, a bank account) is cleared later by the import of its statement:
+     * there the transactions start uncleared, splits included. On the Splitwise account Splitwise
+     * itself is the statement, so they get the default (cleared).
+     */
+    private function clearedFor(array $tx, array $run): string
+    {
+        $source = (string) ($run['account_id'] ?? '');
+
+        return $source !== '' && ($tx['account_id'] ?? null) === $source ? 'uncleared' : $this->ynabConfig->defaultCleared;
     }
 
     /**
