@@ -46,7 +46,7 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== [] || $toClear
 <?php foreach ($commits as $commit): ?>
     <article>
         <strong>Conferma del <?= esc($commit['committed_at']) ?>:</strong>
-        <?= $commit['created'] ?> movimenti creati su YNAB<?php if ($commit['duplicate_import_ids']): ?>, <?= count($commit['duplicate_import_ids']) ?> già presenti (import_id duplicato)<?php endif ?><?php if (! empty($commit['moved'])): ?>, <?= $commit['moved'] ?> spostati da <?= esc($holding ?? 'account di appoggio') ?><?php endif ?><?php if (! empty($commit['cleared'])): ?>, <?= $commit['cleared'] ?> marcati cleared e approvati<?php endif ?>.
+        <?= $commit['created'] ?> movimenti creati su YNAB<?php if ($commit['duplicate_import_ids']): ?>, <?= count($commit['duplicate_import_ids']) ?> già presenti (import_id duplicato)<?php endif ?><?php if (! empty($commit['moved'])): ?>, <?= $commit['moved'] ?> spostati da <?= esc($holding ?? 'account di appoggio') ?><?php endif ?><?php if (! empty($commit['cleared'])): ?>, <?= $commit['cleared'] ?> marcati cleared e approvati<?php endif ?><?php if (! empty($commit['unlinked'])): ?>, <?= $commit['unlinked'] ?> creati senza import_id (YNAB li avrebbe fusi con un movimento inserito a mano)<?php endif ?>.
         <?php if (! empty($commit['move_failed_ids'])): ?>
             <p class="flash-error"><?= count($commit['move_failed_ids']) ?> movimenti non risultano spostati da YNAB: controllali a mano nell'account <?= esc($holding ?? '') ?>.</p>
         <?php endif ?>
@@ -177,7 +177,7 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== [] || $toClear
                 <td><?= esc($t['payee_name'] ?? '') ?></td>
                 <?= view('partials/amount', ['amount' => $r['amount_milli']]) ?>
                 <td class="muted"><?= esc($t['cleared'] ?? '') ?><?= ($t['approved'] ?? null) === false ? ', da approvare' : '' ?></td>
-                <td class="muted"><?= $mt['method'] === 'import_id' ? 'import_id' : 'importo + data' ?></td>
+                <td class="muted"><?= $mt['method'] === 'import_id' ? 'import_id' : 'importo + data' ?><?php if ($mt['method'] === 'import_id' && $mt['date_diff'] > (int) $run['tolerance_days']): ?> <span class="neg" title="Data oltre la tolleranza: YNAB può aver fuso il movimento importato con un altro dello stesso importo. Controlla beneficiario e data su YNAB.">⚠ da verificare</span><?php endif ?></td>
             </tr>
         <?php endforeach ?>
         </tbody>

@@ -369,7 +369,9 @@ class ReconcileService
         // 2. clears: PATCH only id + cleared/approved, then check the new status
         [$clearedIds, $clearFailed] = $this->patch($run['plan_id'], $clears);
 
-        // 3. creations
+        // 3. creations; without import_id where YNAB would merge them into a transaction entered by hand
+        $payload    = $this->unlinkMergeable($run['plan_id'], $run['account_id'], $payload);
+        $unlinked   = count(array_filter($payload, static fn (array $tx): bool => $tx['import_id'] === null));
         $ids        = [];
         $duplicates = [];
         foreach (array_chunk($payload, max(1, $this->config->bulkChunkSize)) as $chunk) {
@@ -382,6 +384,7 @@ class ReconcileService
             'created'              => count($ids),
             'transaction_ids'      => $ids,
             'duplicate_import_ids' => $duplicates,
+            'unlinked'             => $unlinked,
             'skipped'              => $skipped,
             'moved'                => count($movedIds),
             'moved_ids'            => $movedIds,
@@ -452,6 +455,48 @@ class ReconcileService
         }
 
         return [$ok, $failed];
+    }
+
+    /** Days around an imported transaction where YNAB looks for one entered by hand to merge it into. */
+    public const YNAB_MATCH_DAYS = 10;
+
+    /**
+     * YNAB merges a transaction created with an import_id into one entered by hand (no import_id) of the
+     * same account and amount, dated within ±YNAB_MATCH_DAYS days, even if approved and cleared: the
+     * statement row then lands on whatever transaction YNAB picks, possibly one already paired with another
+     * row (two -7,00 a few days apart get swapped), and its import_id pins that pairing forever.
+     * Such rows are created without import_id: later analyses pair them by amount and date.
+     *
+     * @param list<array> $payload transactions to create (toYnabTransaction())
+     *
+     * @return list<array>
+     */
+    private function unlinkMergeable(string $planId, string $accountId, array $payload): array
+    {
+        if ($payload === []) {
+            return [];
+        }
+
+        $dates = array_column($payload, 'date');
+        $byHand = [];
+        foreach ($this->ynab->getTransactions($planId, $accountId, $this->shiftDate(min($dates), -self::YNAB_MATCH_DAYS), $this->shiftDate(max($dates), self::YNAB_MATCH_DAYS)) as $tx) {
+            if (empty($tx['deleted']) && empty($tx['import_id']) && empty($tx['matched_transaction_id'])) {
+                $byHand[(int) $tx['amount']][] = $tx['date'];
+            }
+        }
+
+        foreach ($payload as &$tx) {
+            foreach ($byHand[$tx['amount']] ?? [] as $date) {
+                if ((new DateTimeImmutable($date))->diff(new DateTimeImmutable($tx['date']))->days <= self::YNAB_MATCH_DAYS) {
+                    $tx['import_id'] = null;
+
+                    break;
+                }
+            }
+        }
+        unset($tx);
+
+        return $payload;
     }
 
     public function toYnabTransaction(array $row, string $accountId, bool $flagRed = false): array

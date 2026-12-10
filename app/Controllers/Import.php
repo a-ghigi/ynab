@@ -221,6 +221,9 @@ class Import extends BaseController
         if ($commit['duplicate_import_ids'] !== []) {
             $msg .= ' ' . count($commit['duplicate_import_ids']) . ' già presenti (import_id duplicato) e ignorati.';
         }
+        if ($commit['unlinked'] > 0) {
+            $msg .= " {$commit['unlinked']} creati senza import_id, perché YNAB li avrebbe fusi con un movimento inserito a mano dello stesso importo.";
+        }
 
         return redirect()->to('import/' . $id)->with('message', $msg);
     }

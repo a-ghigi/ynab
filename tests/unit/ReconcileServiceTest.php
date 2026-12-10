@@ -182,6 +182,35 @@ final class ReconcileServiceTest extends CIUnitTestCase
         $this->assertSame('CI4:' . str_pad('0', 32, '0'), $tx['import_id']);
     }
 
+    public function testCommitDropsImportIdWhereYnabWouldMergeIntoAHandEnteredTransaction(): void
+    {
+        $this->runs->method('find')->willReturn($this->storedRun());
+        $this->runs->method('update')->willReturn(true);
+
+        // rows 0 (-45,30 on 03/11) and 2 (-1,20 on 06/11) are selected
+        $this->ynab->expects($this->once())->method('getTransactions')
+            ->with(self::PLAN, self::ACCOUNT, '2026-10-24', '2026-11-16')
+            ->willReturn([
+                ['id' => 'a', 'date' => '2026-11-16', 'amount' => -1200, 'import_id' => null, 'deleted' => false],          // by hand, 10 days later
+                ['id' => 'b', 'date' => '2026-10-24', 'amount' => -45300, 'import_id' => 'CI4:x', 'deleted' => false],      // imported: YNAB won't merge
+                ['id' => 'c', 'date' => '2026-11-03', 'amount' => -45300, 'import_id' => null, 'deleted' => true],          // deleted
+                ['id' => 'd', 'date' => '2026-11-03', 'amount' => -45300, 'import_id' => null, 'matched_transaction_id' => 'e'], // already merged
+            ]);
+
+        $sent = [];
+        $this->ynab->method('createTransactions')->willReturnCallback(static function (string $plan, array $txs) use (&$sent) {
+            $sent = array_merge($sent, $txs);
+
+            return ['transaction_ids' => ['x', 'y'], 'duplicate_import_ids' => []];
+        });
+
+        $commit = $this->service->commit(5, [0, 2]);
+
+        $this->assertSame('CI4:' . str_pad('0', 32, '0'), $sent[0]['import_id']);
+        $this->assertNull($sent[1]['import_id']);
+        $this->assertSame(1, $commit['unlinked']);
+    }
+
     public function testCommitOnlySelectedRows(): void
     {
         $this->runs->method('find')->willReturn($this->storedRun());
