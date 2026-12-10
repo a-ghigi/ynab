@@ -107,7 +107,7 @@ class ReconcileService
             'profile_id'      => null,
             'bank_account_id' => (int) $bankAccount['id'],
             'filename'   => mb_substr(BankAccountModel::label($bankAccount), 0, 255),
-        ]);
+        ], $dateFrom, $dateTo);
     }
 
     /**
@@ -144,15 +144,28 @@ class ReconcileService
      * @param list<StatementRow> $rows
      * @param list<string>       $warnings
      * @param array              $meta     source, profile_id, filename
+     * @param ?string            $periodFrom period asked to the bank: the rows' operation dates may start
+     *                                       earlier, but the bank listed nothing booked before it
+     * @param ?string            $periodTo   end of the period asked to the bank
      */
-    private function analyzeRows(array $rows, array $warnings, string $planId, array $account, ?array $holding, int $toleranceDays, bool $flagRed, array $meta): array
-    {
+    private function analyzeRows(
+        array $rows,
+        array $warnings,
+        string $planId,
+        array $account,
+        ?array $holding,
+        int $toleranceDays,
+        bool $flagRed,
+        array $meta,
+        ?string $periodFrom = null,
+        ?string $periodTo = null,
+    ): array {
         StatementRow::assignImportIds($rows, $account['id']);
 
-        // the run's period is the one used for the "solo su YNAB" check
-        $periods = array_map(static fn (StatementRow $r) => $r->periodDate(), $rows);
+        // the run's period is the one used for the "solo su YNAB" check (refresh() reads it back)
+        [$dateFrom, $dateTo] = TransactionMatcher::period($rows, $periodFrom, $periodTo);
 
-        $result             = $this->reconcile($rows, $planId, $account['id'], $holding['id'] ?? null, $toleranceDays);
+        $result             = $this->reconcile($rows, $planId, $account['id'], $holding['id'] ?? null, $toleranceDays, $dateFrom, $dateTo);
         $result['warnings'] = $warnings;
         $result['commits']  = [];
         // created transactions get the red flag, to be moved later from a holding account
@@ -164,8 +177,8 @@ class ReconcileService
             'account_name'   => $account['name'],
             'holding_account_id'   => $holding['id'] ?? null,
             'holding_account_name' => $holding['name'] ?? null,
-            'date_from'      => min($periods),
-            'date_to'        => max($periods),
+            'date_from'      => $dateFrom,
+            'date_to'        => $dateTo,
             'tolerance_days' => $toleranceDays,
             'rows_json'      => array_map(static fn (StatementRow $r) => $r->toArray(), $rows),
             'result_json'    => $result,
@@ -209,7 +222,15 @@ class ReconcileService
         }
 
         $previous = $run['result_json'] ?? [];
-        $result   = $this->reconcile($rows, $run['plan_id'], $run['account_id'], $run['holding_account_id'] ?? null, (int) $run['tolerance_days']);
+        $result   = $this->reconcile(
+            $rows,
+            $run['plan_id'],
+            $run['account_id'],
+            $run['holding_account_id'] ?? null,
+            (int) $run['tolerance_days'],
+            $run['date_from'] ?? null,
+            $run['date_to'] ?? null,
+        );
 
         $result['warnings']     = $previous['warnings'] ?? [];
         $result['flag_red']     = (bool) ($previous['flag_red'] ?? false);
@@ -243,7 +264,15 @@ class ReconcileService
      *
      * @param list<StatementRow> $rows (with import ids)
      */
-    private function reconcile(array $rows, string $planId, string $accountId, ?string $holdingAccountId, int $toleranceDays): array
+    private function reconcile(
+        array $rows,
+        string $planId,
+        string $accountId,
+        ?string $holdingAccountId,
+        int $toleranceDays,
+        ?string $periodFrom = null,
+        ?string $periodTo = null,
+    ): array
     {
         // fetch window covers every date of the file (main and check date) ± tolerance
         $dates = [];
@@ -258,7 +287,7 @@ class ReconcileService
             ? $this->ynab->getTransactions($planId, $holdingAccountId, $since, $until)
             : [];
 
-        $result            = $this->matcher->match($rows, $transactions, $toleranceDays, null, $holdingTxs);
+        $result            = $this->matcher->match($rows, $transactions, $toleranceDays, null, $holdingTxs, $periodFrom, $periodTo);
         $result['summary'] = [
             'rows'      => count($rows),
             'matched'   => count($result['matched']),

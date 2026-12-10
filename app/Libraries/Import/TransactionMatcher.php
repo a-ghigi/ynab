@@ -19,7 +19,9 @@ use DateTimeImmutable;
  *  - matched:   [{row, ynab, date_diff, method}]
  *  - to_move:   [{row, ynab, date_diff}]   holding-account transactions to move
  *  - missing:   [{row, insertable, reason}]
- *  - ynab_only: [ynab]   unmatched target-account transactions dated within the file's range
+ *  - ynab_only: [ynab]   unmatched target-account transactions dated within the file's range,
+ *               cut to the period asked to the bank ($periodFrom/$periodTo), if any: a bank answers
+ *               by booking date, so rows may carry earlier operation dates for days it never listed
  */
 class TransactionMatcher
 {
@@ -29,8 +31,18 @@ class TransactionMatcher
      * @param list<StatementRow>         $rows
      * @param list<array<string, mixed>> $ynabTransactions    target account, as returned by the API
      * @param list<array<string, mixed>> $holdingTransactions holding account (only red-flagged ones are considered)
+     * @param ?string                    $periodFrom          the "solo su YNAB" check never starts before this date
+     * @param ?string                    $periodTo            ... nor ends after this one
      */
-    public function match(array $rows, array $ynabTransactions, int $toleranceDays, ?string $today = null, array $holdingTransactions = []): array
+    public function match(
+        array $rows,
+        array $ynabTransactions,
+        int $toleranceDays,
+        ?string $today = null,
+        array $holdingTransactions = [],
+        ?string $periodFrom = null,
+        ?string $periodTo = null,
+    ): array
     {
         $today ??= date('Y-m-d');
 
@@ -103,8 +115,7 @@ class TransactionMatcher
 
         if ($rows !== []) {
             // statement period: on the check date (e.g. operation date) when the profile has one
-            $from = min(array_map(static fn (StatementRow $r) => $r->periodDate(), $rows));
-            $to   = max(array_map(static fn (StatementRow $r) => $r->periodDate(), $rows));
+            [$from, $to] = self::period($rows, $periodFrom, $periodTo);
 
             foreach ($ynab as $id => $tx) {
                 if (! isset($usedYnab[$id]) && $tx['date'] >= $from && $tx['date'] <= $to) {
@@ -114,6 +125,28 @@ class TransactionMatcher
         }
 
         return self::sortResult($result);
+    }
+
+    /**
+     * Statement period: dates of the rows (check date when there is one), cut to [$periodFrom, $periodTo].
+     *
+     * @param list<StatementRow> $rows (not empty)
+     *
+     * @return array{0: string, 1: string}
+     */
+    public static function period(array $rows, ?string $periodFrom = null, ?string $periodTo = null): array
+    {
+        $dates = array_map(static fn (StatementRow $r) => $r->periodDate(), $rows);
+        $from  = min($dates);
+        $to    = max($dates);
+        if ($periodFrom !== null && $periodFrom !== '' && $periodFrom > $from) {
+            $from = $periodFrom;
+        }
+        if ($periodTo !== null && $periodTo !== '' && $periodTo < $to) {
+            $to = $periodTo;
+        }
+
+        return [$from, max($from, $to)];
     }
 
     /**

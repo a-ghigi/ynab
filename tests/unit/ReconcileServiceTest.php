@@ -491,6 +491,38 @@ final class ReconcileServiceTest extends CIUnitTestCase
         $this->assertStringContainsString('non ancora contabilizzati', $stored['result_json']['warnings'][0]);
     }
 
+    public function testAnalyzeBankYnabOnlyStartsAtTheRequestedDate(): void
+    {
+        // asked from 12/09: the oldest movement is booked 14/09, operation (value) date 10/09
+        $bank = $this->createMock(EnableBankingClient::class);
+        $bank->method('getTransactions')->willReturn([
+            ['transaction_amount' => ['currency' => 'EUR', 'amount' => '100'], 'credit_debit_indicator' => 'DBIT', 'status' => 'BOOK',
+                'booking_date' => '2026-09-14', 'value_date' => '2026-09-10', 'creditor' => ['name' => 'Tamoil'], 'remittance_information' => ['POS']],
+            ['transaction_amount' => ['currency' => 'EUR', 'amount' => '250'], 'credit_debit_indicator' => 'CRDT', 'status' => 'BOOK',
+                'booking_date' => '2026-09-20', 'value_date' => '2026-09-20', 'debtor' => ['name' => 'Michela'], 'remittance_information' => ['Spese']],
+        ]);
+        $this->ynab->method('findAccount')->willReturn(['id' => self::ACCOUNT, 'name' => 'Conto']);
+        $this->ynab->method('getTransactions')->willReturn([
+            ['id' => 'tamoil', 'date' => '2026-09-10', 'amount' => -100000, 'payee_name' => 'Benzinaio', 'deleted' => false],
+            ['id' => 'bonifico', 'date' => '2026-09-11', 'amount' => -100000, 'payee_name' => 'Antonio', 'deleted' => false],   // booked 11/09: never asked
+            ['id' => 'spese', 'date' => '2026-09-20', 'amount' => 250000, 'payee_name' => 'Michela', 'deleted' => false],
+        ]);
+
+        $stored = null;
+        $this->runs->method('insert')->willReturnCallback(static function (array $data) use (&$stored) {
+            $stored = $data;
+
+            return 9;
+        });
+
+        $this->bankService($bank)->analyzeBank(self::bankAccount(), '2026-09-12', null, self::PLAN, self::ACCOUNT, 3);
+
+        $this->assertSame('2026-09-12', $stored['date_from']);
+        $this->assertSame('2026-09-20', $stored['date_to']);
+        $this->assertSame(2, $stored['result_json']['summary']['matched']);
+        $this->assertSame([], $stored['result_json']['ynab_only']);
+    }
+
     public function testAnalyzeBankWithoutBookedMovements(): void
     {
         $bank = $this->createMock(EnableBankingClient::class);

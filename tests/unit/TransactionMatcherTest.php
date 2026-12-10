@@ -225,6 +225,40 @@ final class TransactionMatcherTest extends CIUnitTestCase
         $this->assertSame([], $r['ynab_only']);
     }
 
+    public function testYnabOnlyNeverStartsBeforeTheRequestedPeriod(): void
+    {
+        // the bank was asked from 12/09 (booking date): its oldest row is booked 14/09 with operation date 10/09,
+        // so a YNAB transaction of 11/09 may be booked 11/09 too and simply not listed
+        $rows = [
+            new StatementRow(0, 2, '2026-09-14', -100000, '', 'TAMOIL', '2026-09-10'),
+            new StatementRow(1, 3, '2026-09-20', 250000, '', 'SPESE'),
+        ];
+        $txs = [
+            $this->tx('tamoil', '2026-09-10', -100000),
+            $this->tx('spese', '2026-09-20', 250000),
+            $this->tx('bonifico', '2026-09-11', -100000),
+        ];
+
+        $r = $this->matcher->match($rows, $txs, 3, '2026-12-10', [], '2026-09-12');
+        $this->assertSame(['spese', 'tamoil'], array_column(array_column($r['matched'], 'ynab'), 'id'));
+        $this->assertSame([], $r['ynab_only']);
+
+        $r = $this->matcher->match($rows, $txs, 3, '2026-12-10');   // without a requested period: file range
+        $this->assertSame(['bonifico'], array_column($r['ynab_only'], 'id'));
+    }
+
+    public function testPeriodIsCutToTheRequestedOne(): void
+    {
+        $rows = [
+            new StatementRow(0, 2, '2026-09-14', -1000, '', 'A', '2026-09-10'),
+            new StatementRow(1, 3, '2026-11-30', -1000, '', 'B', '2026-12-02'),
+        ];
+
+        $this->assertSame(['2026-09-10', '2026-12-02'], TransactionMatcher::period($rows));
+        $this->assertSame(['2026-09-12', '2026-11-30'], TransactionMatcher::period($rows, '2026-09-12', '2026-11-30'));
+        $this->assertSame(['2026-09-10', '2026-12-02'], TransactionMatcher::period($rows, '2026-09-01', '2026-12-31'));
+    }
+
     public function testEitherDateCanMatch(): void
     {
         // YNAB transaction entered with the operation date, far from the value date
