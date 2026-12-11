@@ -28,7 +28,11 @@ class Import extends BaseController
 
         $bankAccount  = old('bank_account_id') ?? $this->request->getGet('bank_account_id');
         $profileId    = old('profile_id') ?? $this->request->getGet('profile_id');
-        $bankAccounts = model(BankAccountModel::class)->listWithSession();
+        // hidden accounts are left out, unless asked for (the "Importa" link of the hidden list)
+        $bankAccounts = array_values(array_filter(
+            model(BankAccountModel::class)->listWithSession(),
+            static fn (array $a): bool => empty($a['hidden']) || (string) $a['id'] === (string) $bankAccount,
+        ));
         $config       = config(EnableBanking::class);
 
         // start date by account type: the chosen account, else the first one the form selects (expired ones are disabled)

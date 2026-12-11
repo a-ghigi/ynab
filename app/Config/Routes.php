@@ -27,6 +27,7 @@ $routes->post('banks/auth', 'Banks::auth');
 $routes->get('banks/callback', 'Banks::callback');
 $routes->get('callback', 'Banks::callback');   // redirect URL registered by the first Enable Banking script
 $routes->post('banks/code', 'Banks::code');
+$routes->post('banks/accounts/(:num)', 'Banks::account/$1');
 
 $routes->get('splitwise', 'Splitwise::index');
 $routes->get('splitwise/settings', 'Splitwise::settings');

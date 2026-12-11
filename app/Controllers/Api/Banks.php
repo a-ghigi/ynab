@@ -6,7 +6,7 @@ use App\Models\BankAccountModel;
 
 class Banks extends BaseApiController
 {
-    /** GET /api/banks/accounts: bank accounts linked through Enable Banking */
+    /** GET /api/banks/accounts: bank accounts linked through Enable Banking, in the order chosen on the Banche page */
     public function accounts()
     {
         return $this->handle(fn () => $this->respond(['accounts' => array_map(static fn (array $a): array => [
@@ -20,6 +20,7 @@ class Banks extends BaseApiController
             'default_plan_id'            => $a['default_plan_id'],
             'default_account_id'         => $a['default_account_id'],
             'default_holding_account_id' => $a['default_holding_account_id'],
+            'hidden'                     => ! empty($a['hidden']),
         ], model(BankAccountModel::class)->listWithSession())]));
     }
 }

@@ -29,16 +29,42 @@ class Banks extends BaseController
             }
         }
 
+        $accounts = model(BankAccountModel::class)->listWithSession();
+
         return view('banks/index', [
             'configured'  => service('enableBanking')->isConfigured(),
             'config'      => $config,
-            'accounts'    => model(BankAccountModel::class)->listWithSession(),
+            'accounts'    => array_values(array_filter($accounts, static fn (array $a): bool => empty($a['hidden']))),
+            'hidden'      => array_values(array_filter($accounts, static fn (array $a): bool => ! empty($a['hidden']))),
+            // buttons to order and hide the accounts, and the hidden ones, only when asked
+            'edit'        => $this->request->getGet('edit') === '1',
             'banks'       => $banks,
             'defaultBank' => old('bank') ?? self::DEFAULT_BANK,
             'apiError'    => $error,
             // the bank redirects where the app does not answer (e.g. https on `spark serve`): the code must be pasted
             'pasteOpen'   => ! str_starts_with($config->redirect(), rtrim(site_url(), '/')),
         ]);
+    }
+
+    /**
+     * Moves a linked account up or down in its list, hides it or shows it again.
+     */
+    public function account(int $id)
+    {
+        $accounts = model(BankAccountModel::class);
+        if ($accounts->find($id) === null) {
+            return redirect()->to('banks?edit=1')->with('error', 'Conto bancario non trovato');
+        }
+
+        match ((string) $this->request->getPost('action')) {
+            'up'    => $accounts->move($id, -1),
+            'down'  => $accounts->move($id, 1),
+            'hide'  => $accounts->setHidden($id, true),
+            'show'  => $accounts->setHidden($id, false),
+            default => null,
+        };
+
+        return redirect()->to('banks?edit=1');
     }
 
     /**

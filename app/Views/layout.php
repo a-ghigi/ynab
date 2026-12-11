@@ -25,6 +25,10 @@
         .group > h3:first-child, .group > summary h3 { margin-top: 0; }
         details.group > summary { margin-bottom: 0; }
         details.group[open] > summary { margin-bottom: 1rem; }
+        .row-actions { display: flex; gap: .25rem; margin: 0; white-space: nowrap; }
+        .row-actions button, [role=button].small { width: auto; margin: 0; padding: .15em .55em; font-size: .85em; }
+        .group-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; margin-bottom: var(--pico-typography-spacing-vertical); }
+        .group-head > h3 { margin: 0; }
     </style>
 </head>
 <body>

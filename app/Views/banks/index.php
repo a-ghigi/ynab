@@ -12,35 +12,35 @@
 <?php endif ?>
 
 <section class="group">
-    <h3>Conti collegati</h3>
+    <div class="group-head">
+        <h3>Conti collegati</h3>
+        <?php if ($accounts !== [] || $hidden !== []): ?>
+            <?php if ($edit): ?>
+                <a href="<?= site_url('banks') ?>" role="button" class="secondary outline small">Fine</a>
+            <?php else: ?>
+                <span>
+                    <?php if ($hidden !== []): ?><span class="muted"><?= count($hidden) === 1 ? '1 nascosto' : count($hidden) . ' nascosti' ?></span><?php endif ?>
+                    <a href="<?= site_url('banks?edit=1') ?>" role="button" class="secondary outline small">Ordina e nascondi</a>
+                </span>
+            <?php endif ?>
+        <?php endif ?>
+    </div>
     <?php if ($accounts === []): ?>
-        <p>Nessun conto collegato.</p>
+        <p><?= $hidden === [] ? 'Nessun conto collegato.' : 'Tutti i conti collegati sono nascosti.' ?></p>
     <?php else: ?>
-    <div class="table-wrap"><table class="striped">
-        <thead><tr><th>Banca</th><th>Conto</th><th>IBAN</th><th>Consenso fino al</th><th></th></tr></thead>
-        <tbody>
-        <?php foreach ($accounts as $a): ?>
-            <?php
-                $until   = $a['valid_until'] ? strtotime($a['valid_until']) : null;
-                $expired = $until !== null && $until < time();
-                $soon    = $until !== null && ! $expired && $until < time() + 7 * 86400;
-            ?>
-            <tr>
-                <td><?= esc($a['aspsp_name']) ?></td>
-                <td><?= esc($a['details'] ?: $a['name'] ?: '—') ?> <span class="muted"><?= esc($a['currency'] ?? '') ?></span></td>
-                <td><?= $a['iban'] ? '…' . esc(substr($a['iban'], -4)) : '—' ?></td>
-                <td class="date">
-                    <?= $until ? esc(date('d/m/Y', $until)) : '—' ?>
-                    <?php if ($expired): ?><span class="badge neg">scaduto: ricollegare</span>
-                    <?php elseif ($soon): ?><span class="badge">in scadenza</span><?php endif ?>
-                </td>
-                <td><?php if (! $expired): ?><a href="<?= site_url('import?bank_account_id=' . $a['id']) ?>">Importa</a><?php endif ?></td>
-            </tr>
-        <?php endforeach ?>
-        </tbody>
-    </table></div>
+        <?php if ($edit): ?>
+            <p class="muted">Con le frecce si sceglie l'ordine, che vale anche per il menu "Conto bancario" di Importa. I conti nascosti non compaiono in quel menu.</p>
+        <?php endif ?>
+        <?= view('banks/_accounts_table', ['list' => $accounts, 'hidden' => false, 'edit' => $edit]) ?>
     <?php endif ?>
 </section>
+
+<?php if ($edit && $hidden !== []): ?>
+<details class="group" open>
+    <summary><h3 style="display:inline">Conti nascosti (<?= count($hidden) ?>)</h3></summary>
+    <?= view('banks/_accounts_table', ['list' => $hidden, 'hidden' => true, 'edit' => true]) ?>
+</details>
+<?php endif ?>
 
 <?php if ($configured): ?>
 <section class="group">

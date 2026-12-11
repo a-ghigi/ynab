@@ -50,7 +50,11 @@ final class PagesTest extends CIUnitTestCase
         $banks->method('listWithSession')->willReturn([[
             'id' => 3, 'bank_session_id' => 1, 'uid' => 'u-1', 'iban' => 'IT00X0000000000000000001234', 'name' => 'ROSSI MARIO', 'details' => 'Conto <010>',
             'currency' => 'EUR', 'default_plan_id' => self::PLAN, 'default_account_id' => 'a', 'default_holding_account_id' => null,
-            'aspsp_name' => 'Credit Agricole Cariparma', 'valid_until' => date('Y-m-d H:i:s', strtotime('+3 days')),
+            'aspsp_name' => 'Credit Agricole Cariparma', 'valid_until' => date('Y-m-d H:i:s', strtotime('+3 days')), 'hidden' => '0',
+        ], [
+            'id' => 4, 'bank_session_id' => 1, 'uid' => 'u-2', 'iban' => null, 'name' => 'Vecchia carta', 'details' => null,
+            'currency' => 'EUR', 'default_plan_id' => null, 'default_account_id' => null, 'default_holding_account_id' => null,
+            'aspsp_name' => 'Banca Sella', 'valid_until' => date('Y-m-d H:i:s', strtotime('+30 days')), 'hidden' => '1',
         ]]);
         Factories::injectMock('models', BankAccountModel::class, $banks);
 
@@ -193,6 +197,14 @@ final class PagesTest extends CIUnitTestCase
         $r->assertSee('name="source" value="bank" checked');
         $r->assertSee('Credit Agricole Cariparma – Conto &lt;010&gt; …1234');
         $r->assertSee('name="date_from"');
+        $r->assertDontSee('Vecchia carta');
+    }
+
+    public function testImportFormOffersHiddenAccountWhenAsked(): void
+    {
+        $r = $this->get('import?bank_account_id=4');
+        $r->assertOK();
+        $r->assertSee('Banca Sella – Vecchia carta');
     }
 
     public function testBanksPage(): void
@@ -211,6 +223,23 @@ final class PagesTest extends CIUnitTestCase
         $r->assertSee('in scadenza');
         $r->assertSee('<option value="Credit Agricole Cariparma" selected>');
         $r->assertSee(site_url('import?bank_account_id=3'));
+        $r->assertSee('1 nascosto');
+        $r->assertSee(site_url('banks?edit=1'));
+        $r->assertDontSee('value="hide"');
+        $r->assertDontSee('Conti nascosti');
+        $r->assertDontSee('Vecchia carta');
+    }
+
+    public function testBanksPageEditMode(): void
+    {
+        $r = $this->get('banks?edit=1');
+        $r->assertOK();
+        $r->assertSee('action="' . site_url('banks/accounts/3') . '"');
+        $r->assertSee('value="hide"');
+        $r->assertSee('Conti nascosti (1)');
+        $r->assertSee('value="show"');
+        $r->assertSee('Vecchia carta');
+        $r->assertSee('>Fine</a>');
     }
 
     public function testBanksCallbackRejectsUnexpectedState(): void
@@ -226,6 +255,8 @@ final class PagesTest extends CIUnitTestCase
         $this->assertSame('1234', $json['accounts'][0]['iban_last4']);
         $this->assertArrayNotHasKey('iban', $json['accounts'][0]);
         $this->assertArrayNotHasKey('uid', $json['accounts'][0]);
+        $this->assertFalse($json['accounts'][0]['hidden']);
+        $this->assertTrue($json['accounts'][1]['hidden']);
     }
 
     public function testReportPageEscapesAndShowsSections(): void
