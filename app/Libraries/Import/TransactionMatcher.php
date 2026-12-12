@@ -11,9 +11,9 @@ use DateTimeImmutable;
  * 2. same amount and |date difference| <= tolerance; when several pairs compete,
  *    smaller date difference wins, then the more similar description.
  *    Pairing is 1:1 and globally greedy, so legitimate duplicates are handled.
- * 3. rows still unmatched are paired the same way with the red-flagged, non-transfer
- *    transactions of an optional holding account (e.g. Splitwise): those are proposed
- *    to be moved to the target account instead of creating a new transaction.
+ * 3. rows still unmatched are paired the same way with the red-flagged transactions
+ *    (transfers included) of an optional holding account (e.g. Splitwise): those are
+ *    proposed to be moved to the target account instead of creating a new transaction.
  *
  * Output (plain arrays, JSON serializable):
  *  - matched:   [{row, ynab, date_diff, method}]
@@ -73,8 +73,8 @@ class TransactionMatcher
         }
 
         // 3. same rules on the red-flagged transactions of the holding account
-        $holding = $this->index($holdingTransactions, static fn (array $tx): bool => ($tx['flag_color'] ?? null) === self::HOLDING_FLAG
-            && empty($tx['transfer_account_id']));
+        // transfers too: YNAB moves a transfer keeping it linked, the other side follows the new account
+        $holding = $this->index($holdingTransactions, static fn (array $tx): bool => ($tx['flag_color'] ?? null) === self::HOLDING_FLAG);
         $usedHolding = [];
         $moveMatch   = $this->pairByAmountAndDate($rows, $rowMatch, $holding, $usedHolding, $toleranceDays);
 

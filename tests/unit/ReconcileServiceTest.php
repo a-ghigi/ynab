@@ -256,7 +256,12 @@ final class ReconcileServiceTest extends CIUnitTestCase
         });
         $this->ynab->expects($this->exactly(2))->method('getTransactions')
             ->willReturnCallback(static fn ($plan, $account) => $account === $holdingId
-                ? [['id' => 'sw1', 'date' => '2026-11-04', 'amount' => -45300, 'payee_name' => 'Esselunga', 'flag_color' => 'red', 'deleted' => false]]
+                ? [
+                    ['id' => 'sw1', 'date' => '2026-11-04', 'amount' => -45300, 'payee_name' => 'Esselunga', 'flag_color' => 'red', 'deleted' => false],
+                    // a transfer with the target account itself cannot be moved there
+                    ['id' => 'to-target', 'date' => '2026-11-05', 'amount' => 1250000, 'flag_color' => 'red', 'transfer_account_id' => self::ACCOUNT, 'deleted' => false],
+                    ['id' => 'transfer', 'date' => '2026-11-28', 'amount' => -312450, 'flag_color' => 'red', 'transfer_account_id' => 'other', 'deleted' => false],
+                ]
                 : []);
 
         $stored = null;
@@ -269,9 +274,8 @@ final class ReconcileServiceTest extends CIUnitTestCase
         $this->service->analyze($this->profile(), SUPPORTPATH . 'fixtures/conto_semicolon.csv', 'conto.csv', self::PLAN, self::ACCOUNT, 3, $holdingId);
 
         $this->assertSame('Splitwise', $stored['holding_account_name']);
-        $this->assertSame(1, $stored['result_json']['summary']['to_move']);
-        $this->assertSame('sw1', $stored['result_json']['to_move'][0]['ynab']['id']);
-        $this->assertSame(4, $stored['result_json']['summary']['missing']);
+        $this->assertSame(['transfer', 'sw1'], array_map(static fn ($m) => $m['ynab']['id'], $stored['result_json']['to_move']));
+        $this->assertSame(3, $stored['result_json']['summary']['missing']);
     }
 
     public function testAnalyzeRejectsHoldingEqualToTarget(): void
@@ -298,10 +302,10 @@ final class ReconcileServiceTest extends CIUnitTestCase
         $this->runs->method('find')->willReturn($this->runWithMoves());
         $this->ynab->expects($this->never())->method('createTransactions');
         $this->ynab->expects($this->once())->method('updateTransactions')
-            ->with(self::PLAN, [['id' => 'sw1', 'account_id' => self::ACCOUNT], ['id' => 'sw2', 'account_id' => self::ACCOUNT]])
+            ->with(self::PLAN, [['id' => 'sw1', 'account_id' => self::ACCOUNT, 'flag_color' => null], ['id' => 'sw2', 'account_id' => self::ACCOUNT, 'flag_color' => null]])
             ->willReturn(['transaction_ids' => ['sw1', 'sw2'], 'transactions' => [
-                ['id' => 'sw1', 'account_id' => self::ACCOUNT],
-                ['id' => 'sw2', 'account_id' => 'still-splitwise'],    // YNAB did not move it
+                ['id' => 'sw1', 'account_id' => self::ACCOUNT, 'flag_color' => null],
+                ['id' => 'sw2', 'account_id' => 'still-splitwise', 'flag_color' => 'red'],    // YNAB did not move it
             ]]);
         $this->runs->expects($this->once())->method('update')->willReturn(true);
 
@@ -319,8 +323,8 @@ final class ReconcileServiceTest extends CIUnitTestCase
         $this->runs->method('find')->willReturn($this->runWithMoves());
         $this->runs->method('update')->willReturn(true);
         $this->ynab->expects($this->once())->method('updateTransactions')
-            ->with(self::PLAN, [['id' => 'sw2', 'account_id' => self::ACCOUNT]])
-            ->willReturn(['transactions' => [['id' => 'sw2', 'account_id' => self::ACCOUNT]]]);
+            ->with(self::PLAN, [['id' => 'sw2', 'account_id' => self::ACCOUNT, 'flag_color' => null]])
+            ->willReturn(['transactions' => [['id' => 'sw2', 'account_id' => self::ACCOUNT, 'flag_color' => null]]]);
         $this->ynab->expects($this->once())->method('createTransactions')
             ->willReturn(['transaction_ids' => ['n1'], 'duplicate_import_ids' => []]);
 
@@ -350,7 +354,7 @@ final class ReconcileServiceTest extends CIUnitTestCase
         $this->ynab->expects($this->exactly(2))->method('updateTransactions')
             ->willReturnCallback(static function (string $plan, array $txs) use (&$sent) {
                 $sent[] = $txs;
-                $back = array_map(static fn ($t) => $t + ['cleared' => 'cleared', 'approved' => true, 'account_id' => self::ACCOUNT], $txs);
+                $back = array_map(static fn ($t) => $t + ['cleared' => 'cleared', 'approved' => true, 'account_id' => self::ACCOUNT, 'flag_color' => null], $txs);
                 if ($txs[0]['id'] === 'm1') {
                     $back[1]['cleared'] = 'uncleared';     // YNAB did not change m2
                 }
@@ -361,7 +365,7 @@ final class ReconcileServiceTest extends CIUnitTestCase
         $commit = $this->service->commit(5, [], [10], [20, 21, 22, 24]);
 
         $this->assertSame([
-            [['id' => 'sw1', 'account_id' => self::ACCOUNT, 'cleared' => 'cleared', 'approved' => true]],   // moved → also cleared and approved
+            [['id' => 'sw1', 'account_id' => self::ACCOUNT, 'flag_color' => null, 'cleared' => 'cleared', 'approved' => true]],   // moved → unflagged, cleared and approved
             [['id' => 'm1', 'cleared' => 'cleared', 'approved' => true], ['id' => 'm2', 'cleared' => 'cleared'], ['id' => 'm3', 'approved' => true]],
         ], $sent);
         $this->assertSame(1, $commit['moved']);

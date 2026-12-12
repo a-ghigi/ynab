@@ -69,7 +69,7 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== [] || $toClear
 <?php if ($holding): ?>
 <section class="group">
     <h3>↪️ Da spostare da <?= esc($holding) ?> (<?= count($toMove) ?>)</h3>
-    <p class="muted">Movimenti del file trovati in <?= esc($holding) ?> con flag rosso: invece di crearne di nuovi, la transazione esistente viene spostata su <?= esc($run['account_name']) ?> e, se non lo è già, marcata cleared e approvata (flag, categoria e note restano invariati).</p>
+    <p class="muted">Movimenti del file trovati in <?= esc($holding) ?> con flag rosso: invece di crearne di nuovi, la transazione esistente, anche se è un trasferimento, viene spostata su <?= esc($run['account_name']) ?>, perde il flag rosso e, se non lo è già, viene marcata cleared e approvata (categoria e note restano invariate).</p>
     <?php if ($toMove === []): ?>
         <p>Nessuno.</p>
     <?php else: ?>

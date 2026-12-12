@@ -191,11 +191,22 @@ final class TransactionMatcherTest extends CIUnitTestCase
         $this->assertSame([], $r['to_move']);
     }
 
-    public function testHoldingTransfersDeletedAndOutOfToleranceAreIgnored(): void
+    public function testRedFlaggedHoldingTransferIsProposedForMove(): void
+    {
+        $rows    = [$this->row(0, '2026-12-12', -50000, 'GFM*GoFundMe')];
+        $holding = [$this->tx('sw-transfer', '2026-12-12', -50000, ['flag_color' => 'red', 'payee_name' => 'Transfer : Splitwise', 'transfer_account_id' => 'sw'])];
+
+        $r = $this->matcher->match($rows, [], 3, '2026-12-12', $holding);
+
+        $this->assertSame(['sw-transfer'], array_map(static fn ($m) => $m['ynab']['id'], $r['to_move']));
+        $this->assertTrue($r['to_move'][0]['ynab']['is_transfer']);
+        $this->assertSame([], $r['missing']);
+    }
+
+    public function testHoldingDeletedAndOutOfToleranceAreIgnored(): void
     {
         $rows    = [$this->row(0, '2026-11-10', -2500)];
         $holding = [
-            $this->tx('transfer', '2026-11-10', -2500, ['flag_color' => 'red', 'transfer_account_id' => 'x']),
             $this->tx('deleted', '2026-11-10', -2500, ['flag_color' => 'red', 'deleted' => true]),
             $this->tx('far', '2026-11-20', -2500, ['flag_color' => 'red']),
         ];

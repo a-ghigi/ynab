@@ -283,8 +283,12 @@ class ReconcileService
         $until = $this->shiftDate(max($dates), $toleranceDays);
 
         $transactions = $this->ynab->getTransactions($planId, $accountId, $since, $until);
+        // a transfer with the target account cannot be moved there: it would transfer to itself
         $holdingTxs   = $holdingAccountId !== null && $holdingAccountId !== ''
-            ? $this->ynab->getTransactions($planId, $holdingAccountId, $since, $until)
+            ? array_values(array_filter(
+                $this->ynab->getTransactions($planId, $holdingAccountId, $since, $until),
+                static fn (array $tx): bool => ($tx['transfer_account_id'] ?? null) !== $accountId,
+            ))
             : [];
 
         $result            = $this->matcher->match($rows, $transactions, $toleranceDays, null, $holdingTxs, $periodFrom, $periodTo);
@@ -301,8 +305,8 @@ class ReconcileService
 
     /**
      * Applies the user's choices of a run on YNAB:
-     *  - moves the selected holding-account transactions to the target account (only account_id changes);
-     *    (it is also marked cleared and approved, since the bank statement confirms it);
+     *  - moves the selected holding-account transactions to the target account (account_id changes and the
+     *    red flag is removed; it is also marked cleared and approved, since the bank statement confirms it);
      *  - marks as cleared and approved the selected transactions already matched in the target account;
      *  - creates the selected missing rows.
      * Every step is idempotent, so a retry after a partial failure is safe.
@@ -345,7 +349,8 @@ class ReconcileService
         $moves       = [];
         foreach ($run['result_json']['to_move'] ?? [] as $move) {
             if (isset($wantedMoves[$move['row']['index']])) {
-                $patch = ['id' => $move['ynab']['id'], 'account_id' => $run['account_id']];
+                // the red flag marked it as waiting for the bank movement: found, so it goes
+                $patch = ['id' => $move['ynab']['id'], 'account_id' => $run['account_id'], 'flag_color' => null];
                 $moves[] = $patch + self::statusChanges($move['ynab']);
             }
         }
@@ -363,7 +368,7 @@ class ReconcileService
             throw new InvalidArgumentException('Nessun movimento selezionato da inserire, spostare o marcare cleared e approvato');
         }
 
-        // 1. moves: PATCH only id + account_id (+ cleared/approved), then check YNAB really applied them
+        // 1. moves: PATCH only id + account_id + flag (+ cleared/approved), then check YNAB really applied them
         [$movedIds, $moveFailed] = $this->patch($run['plan_id'], $moves);
 
         // 2. clears: PATCH only id + cleared/approved, then check the new status
