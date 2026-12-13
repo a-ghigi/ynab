@@ -65,7 +65,7 @@ $account = static fn (?string $id): string => esc($accounts[$id] ?? (string) $id
 <form method="post" action="<?= site_url('splitwise/' . $run['id'] . '/commit') ?>">
     <?= csrf_field() ?>
 <section class="group">
-    <h3>➕ <?= $committed ? 'Creato su YNAB' : 'Da creare su YNAB' ?> (<?= $summary['missing'] ?>)</h3>
+    <h3>➕ <?= $committed ? 'Creati su YNAB' : 'Da creare su YNAB' ?> (<?= $summary['missing'] ?>)</h3>
     <p class="muted">Tutti i movimenti vengono creati con flag rosso; le quote restano senza categoria.</p>
     <?php if ($result['missing'] === []): ?>
         <p>Nessuna: tutte le spese sono già su YNAB.</p>
