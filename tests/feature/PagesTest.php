@@ -181,6 +181,11 @@ final class PagesTest extends CIUnitTestCase
         $this->get('splitwise/9');
     }
 
+    public function testHomeRedirectsToSplitwise(): void
+    {
+        $this->get('/')->assertRedirectTo('splitwise');
+    }
+
     public function testImportForm(): void
     {
         $r = $this->get('import');

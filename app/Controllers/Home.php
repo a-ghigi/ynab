@@ -6,6 +6,6 @@ class Home extends BaseController
 {
     public function index()
     {
-        return redirect()->to('import');
+        return redirect()->to('splitwise');
     }
 }
