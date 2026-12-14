@@ -36,9 +36,9 @@
     <nav>
         <ul><li><strong>YNAB Import</strong></li></ul>
         <ul>
-            <li><a href="<?= site_url('import') ?>">Importa</a></li>
-            <li><a href="<?= site_url('banks') ?>">Banche</a></li>
             <li><a href="<?= site_url('splitwise') ?>">Splitwise</a></li>
+            <li><a href="<?= site_url('banks') ?>">Banche</a></li>
+            <li><a href="<?= site_url('import') ?>">Importa</a></li>
             <li><a href="<?= site_url('profiles') ?>">Profili</a></li>
             <li><a href="<?= site_url('runs') ?>">Storico</a></li>
         </ul>
