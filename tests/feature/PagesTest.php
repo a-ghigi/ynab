@@ -39,7 +39,7 @@ final class PagesTest extends CIUnitTestCase
 
         $runs = $this->getMockBuilder(ImportRunModel::class)->disableOriginalConstructor()->onlyMethods(['find', 'listRecent', 'lastCreatedAt'])->getMock();
         $runs->method('lastCreatedAt')->willReturn('2026-11-25');
-        $runs->method('find')->willReturnCallback(fn ($id) => match ($id) { 9 => $this->sampleRun(), 10 => $this->splitwiseRun(), default => null });
+        $runs->method('find')->willReturnCallback(fn ($id) => match ($id) { 9 => $this->sampleRun(), 10 => $this->splitwiseRun(), 11 => ['id' => 11, 'source' => ImportRunModel::SOURCE_BANK, 'profile_id' => null, 'bank_account_id' => 3] + $this->sampleRun(), default => null });
         $runs->method('listRecent')->willReturn([[
             'id' => 9, 'filename' => 'conto.csv', 'account_name' => 'Conto', 'date_from' => '2026-11-03', 'date_to' => '2026-11-28',
             'status' => 'analyzed', 'created_count' => 0, 'created_at' => '2026-11-29 10:00:00', 'profile_name' => 'Banca',
@@ -292,6 +292,14 @@ final class PagesTest extends CIUnitTestCase
         $r->assertSee('name="clear[]" value="5"');
         $r->assertSee('form="commit-form" name="clear[]" value="4"');
         $r->assertDontSee('name="clear[]" value="0"');
+    }
+
+    public function testReportLinksBackToSource(): void
+    {
+        $this->get('import/9')->assertSee('href="' . site_url('import?profile_id=1') . '">← Nuovo import');
+        $r = $this->get('import/11');
+        $r->assertSee('href="' . site_url('banks') . '">← Banche');
+        $r->assertDontSee('bank_account_id=3');
     }
 
     public function testUnknownRunIs404(): void

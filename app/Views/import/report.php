@@ -184,16 +184,11 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== [] || $toClear
     </table></div>
 </details>
 
-<?php
-// back to the same source: the bank account or the file profile of this run
-$again = match (true) {
-    ($run['source'] ?? null) === \App\Models\ImportRunModel::SOURCE_BANK && ! empty($run['bank_account_id']) => 'import?bank_account_id=' . (int) $run['bank_account_id'],
-    ($run['source'] ?? null) === \App\Models\ImportRunModel::SOURCE_BANK                                     => 'import?source=bank',
-    ! empty($run['profile_id'])                                                                   => 'import?profile_id=' . (int) $run['profile_id'],
-    default                                                                                       => 'import',
-};
-?>
-<p><a href="<?= site_url($again) ?>">← Nuovo import</a></p>
+<?php if (($run['source'] ?? null) === \App\Models\ImportRunModel::SOURCE_BANK): ?>
+<p><a href="<?= site_url('banks') ?>">← Banche</a></p>
+<?php else: ?>
+<p><a href="<?= site_url(empty($run['profile_id']) ? 'import' : 'import?profile_id=' . (int) $run['profile_id']) ?>">← Nuovo import</a></p>
+<?php endif ?>
 <?= $this->endSection() ?>
 
 <?= $this->section('scripts') ?>
