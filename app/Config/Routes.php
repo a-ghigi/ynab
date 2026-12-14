@@ -19,6 +19,7 @@ $routes->get('profiles/(:num)/edit', 'Profiles::edit/$1');
 $routes->post('profiles/(:num)', 'Profiles::update/$1');
 $routes->post('profiles/(:num)/delete', 'Profiles::delete/$1');
 $routes->post('profiles/(:num)/test', 'Profiles::test/$1');
+$routes->post('profiles/(:num)/order', 'Profiles::order/$1');
 
 $routes->get('runs', 'Runs::index');
 

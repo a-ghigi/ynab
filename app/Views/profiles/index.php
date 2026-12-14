@@ -3,25 +3,34 @@
 <h2>Profili di import</h2>
 <p class="muted">Un profilo descrive il formato del file esportato da una banca o carta (colonne, formato date e importi).</p>
 <p><a href="<?= site_url('profiles/new') ?>" role="button">Nuovo profilo</a></p>
-<?php if ($profiles): ?>
-<table class="striped">
-    <thead><tr><th>Nome</th><th>Tipo</th><th>Data</th><th>Importo</th><th></th></tr></thead>
-    <tbody>
-    <?php foreach ($profiles as $p): ?>
-        <tr>
-            <td><a href="<?= site_url('profiles/' . $p['id'] . '/edit') ?>"><?= esc($p['name']) ?></a></td>
-            <td><?= esc($p['file_type']) ?></td>
-            <td><?= esc($p['col_date']) ?> <span class="muted">(<?= esc($p['date_format']) ?>)</span></td>
-            <td><?= $p['amount_mode'] === 'single' ? esc($p['col_amount']) : esc($p['col_debit'] . ' / ' . $p['col_credit']) ?><?= $p['invert_sign'] ? ' <span class="badge">segno invertito</span>' : '' ?></td>
-            <td>
-                <form method="post" action="<?= site_url('profiles/' . $p['id'] . '/delete') ?>" style="margin:0" onsubmit="return confirm('Eliminare il profilo?')">
-                    <?= csrf_field() ?>
-                    <button type="submit" class="secondary outline" style="padding:.2em .6em;margin:0">Elimina</button>
-                </form>
-            </td>
-        </tr>
-    <?php endforeach ?>
-    </tbody>
-</table>
+<?php if ($profiles !== [] || $hidden !== []): ?>
+<section class="group">
+    <div class="group-head">
+        <h3>Profili</h3>
+        <?php if ($edit): ?>
+            <a href="<?= site_url('profiles') ?>" role="button" class="secondary outline small">Fine</a>
+        <?php else: ?>
+            <span>
+                <?php if ($hidden !== []): ?><span class="muted"><?= count($hidden) === 1 ? '1 nascosto' : count($hidden) . ' nascosti' ?></span><?php endif ?>
+                <a href="<?= site_url('profiles?edit=1') ?>" role="button" class="secondary outline small">Ordina e nascondi</a>
+            </span>
+        <?php endif ?>
+    </div>
+    <?php if ($profiles === []): ?>
+        <p>Tutti i profili sono nascosti.</p>
+    <?php else: ?>
+        <?php if ($edit): ?>
+            <p class="muted">Con le frecce si sceglie l'ordine, che vale anche per il menu "Profilo file" di Importa. I profili nascosti non compaiono in quel menu.</p>
+        <?php endif ?>
+        <?= view('profiles/_table', ['list' => $profiles, 'hidden' => false, 'edit' => $edit]) ?>
+    <?php endif ?>
+</section>
+<?php endif ?>
+
+<?php if ($edit && $hidden !== []): ?>
+<details class="group" open>
+    <summary><h3 style="display:inline">Profili nascosti (<?= count($hidden) ?>)</h3></summary>
+    <?= view('profiles/_table', ['list' => $hidden, 'hidden' => true, 'edit' => true]) ?>
+</details>
 <?php endif ?>
 <?= $this->endSection() ?>

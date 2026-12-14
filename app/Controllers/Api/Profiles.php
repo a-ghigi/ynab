@@ -13,9 +13,10 @@ class Profiles extends BaseApiController
         $this->profiles = model(ImportProfileModel::class);
     }
 
+    /** GET /api/profiles: profiles in the order chosen on the Profili page, hidden ones last */
     public function index()
     {
-        return $this->respond(['profiles' => $this->profiles->listByName()]);
+        return $this->respond(['profiles' => $this->profiles->listOrdered()]);
     }
 
     public function show($id = null)

@@ -20,7 +20,32 @@ class Profiles extends BaseController
 
     public function index()
     {
-        return view('profiles/index', ['profiles' => $this->profiles->listByName()]);
+        $profiles = $this->profiles->listOrdered();
+
+        return view('profiles/index', [
+            'profiles' => array_values(array_filter($profiles, static fn (array $p): bool => empty($p['hidden']))),
+            'hidden'   => array_values(array_filter($profiles, static fn (array $p): bool => ! empty($p['hidden']))),
+            // buttons to order and hide the profiles, and the hidden ones, only when asked
+            'edit'     => $this->request->getGet('edit') === '1',
+        ]);
+    }
+
+    /**
+     * Moves a profile up or down in its list, hides it or shows it again.
+     */
+    public function order(int $id)
+    {
+        $this->findOr404($id);
+
+        match ((string) $this->request->getPost('action')) {
+            'up'    => $this->profiles->move($id, -1),
+            'down'  => $this->profiles->move($id, 1),
+            'hide'  => $this->profiles->setHidden($id, true),
+            'show'  => $this->profiles->setHidden($id, false),
+            default => null,
+        };
+
+        return redirect()->to('profiles?edit=1');
     }
 
     public function new()

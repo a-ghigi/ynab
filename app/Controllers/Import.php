@@ -47,7 +47,11 @@ class Import extends BaseController
         unset($a);
 
         return view('import/form', [
-            'profiles'     => model(ImportProfileModel::class)->listByName(),
+            // hidden profiles are left out, unless asked for
+            'profiles'     => array_values(array_filter(
+                model(ImportProfileModel::class)->listOrdered(),
+                static fn (array $p): bool => empty($p['hidden']) || (string) $p['id'] === (string) $profileId,
+            )),
             'bankAccounts' => $bankAccounts,
             'plans'        => $plans,
             'ynabError'    => $error,

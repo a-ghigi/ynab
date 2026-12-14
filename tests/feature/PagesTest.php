@@ -32,8 +32,8 @@ final class PagesTest extends CIUnitTestCase
 
         $this->profile = ['id' => 1, 'name' => 'Banca <Test>', 'skip_rows' => 3, 'col_date' => 'Data contabile', 'col_amount' => 'Importo', 'col_payee' => 'Descrizione', 'default_plan_id' => self::PLAN] + ImportProfileModel::defaults();
 
-        $profiles = $this->getMockBuilder(ImportProfileModel::class)->disableOriginalConstructor()->onlyMethods(['find', 'listByName'])->getMock();
-        $profiles->method('listByName')->willReturn([$this->profile]);
+        $profiles = $this->getMockBuilder(ImportProfileModel::class)->disableOriginalConstructor()->onlyMethods(['find', 'listOrdered'])->getMock();
+        $profiles->method('listOrdered')->willReturn([$this->profile, ['id' => 2, 'name' => 'Vecchia banca', 'hidden' => true] + ImportProfileModel::defaults()]);
         $profiles->method('find')->willReturnCallback(fn ($id) => $id === 1 ? $this->profile : null);
         Factories::injectMock('models', ImportProfileModel::class, $profiles);
 
@@ -297,11 +297,34 @@ final class PagesTest extends CIUnitTestCase
 
     public function testProfilesPages(): void
     {
-        $this->get('profiles')->assertSee('Banca &lt;Test&gt;');
+        $r = $this->get('profiles');
+        $r->assertSee('Banca &lt;Test&gt;');
+        $r->assertSee('1 nascosto');
+        $r->assertSee(site_url('profiles?edit=1'));
+        $r->assertDontSee('value="hide"');
+        $r->assertDontSee('Vecchia banca');
         $this->get('profiles/new')->assertOK();
         $r = $this->get('profiles/1/edit');
         $r->assertOK();
         $r->assertSee('Prova il profilo su un file');
+    }
+
+    public function testProfilesPageEditMode(): void
+    {
+        $r = $this->get('profiles?edit=1');
+        $r->assertOK();
+        $r->assertSee('action="' . site_url('profiles/1/order') . '"');
+        $r->assertSee('value="hide"');
+        $r->assertSee('Profili nascosti (1)');
+        $r->assertSee('value="show"');
+        $r->assertSee('Vecchia banca');
+        $r->assertSee('>Fine</a>');
+    }
+
+    public function testImportFormLeavesOutHiddenProfiles(): void
+    {
+        $this->get('import')->assertDontSee('Vecchia banca');
+        $this->get('import?profile_id=2')->assertSee('Vecchia banca');
     }
 
     public function testRunsPage(): void

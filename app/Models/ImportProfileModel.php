@@ -2,10 +2,13 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\UserOrdered;
 use CodeIgniter\Model;
 
 class ImportProfileModel extends Model
 {
+    use UserOrdered;
+
     protected $table         = 'import_profiles';
     protected $returnType    = 'array';
     protected $useTimestamps = true;
@@ -14,12 +17,14 @@ class ImportProfileModel extends Model
         'col_date', 'col_check_date', 'date_format', 'amount_mode', 'col_amount', 'col_debit', 'col_credit',
         'invert_sign', 'decimal_sep', 'thousands_sep', 'col_payee', 'col_memo',
         'default_plan_id', 'default_account_id', 'default_holding_account_id', 'default_flag_red',
+        'sort_order', 'hidden',
     ];
     protected array $casts = [
         'id'          => 'int',
         'skip_rows'   => 'int',
         'has_header'  => 'int-bool',
         'invert_sign' => 'int-bool',
+        'hidden'      => 'int-bool',
     ];
     protected $validationRules = [
         'id'            => 'permit_empty|is_natural_no_zero',
@@ -43,9 +48,17 @@ class ImportProfileModel extends Model
         'default_holding_account_id' => 'permit_empty|max_length[36]',
     ];
 
-    public function listByName(): array
+    /**
+     * Profiles in the order chosen by the user: visible ones first, then hidden ones;
+     * profiles never ordered (just created) go last, by name.
+     */
+    public function listOrdered(): array
     {
-        return $this->orderBy('name')->findAll();
+        return $this->orderBy('hidden')
+            ->orderBy('sort_order IS NULL', '', false)
+            ->orderBy('sort_order')
+            ->orderBy('name')->orderBy('id')
+            ->findAll();
     }
 
     /** Defaults used for a new profile (typical Italian bank export). */

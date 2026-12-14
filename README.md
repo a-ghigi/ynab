@@ -19,7 +19,7 @@ Il token si crea in YNAB → *Account Settings* → *Developer Settings* → *Pe
 
 ## Uso
 
-1. **Profili**: crea un profilo per ogni formato di file (banca/carta), cioè colonne, formato data, separatori e segno degli importi. Le colonne si indicano per nome d'intestazione, lettera (`A`) o numero (`1`). Con *Prova il profilo su un file* vedi come viene interpretato un file senza toccare YNAB.
+1. **Profili**: crea un profilo per ogni formato di file (banca/carta), cioè colonne, formato data, separatori e segno degli importi. Le colonne si indicano per nome d'intestazione, lettera (`A`) o numero (`1`). Con *Prova il profilo su un file* vedi come viene interpretato un file senza toccare YNAB. Con *Ordina e nascondi* scegli l'ordine dei profili nel menu di Importa e nascondi quelli che non usi.
 2. **Importa**: scegli profilo, plan (budget) e account YNAB, carica il file e imposta la tolleranza in giorni.
 3. **Report**: per ogni movimento vedi se è *già presente*, *mancante* (con checkbox) o *solo su YNAB*. Seleziona i movimenti da inserire, spostare o marcare cleared e approvati e conferma.
 
