@@ -27,6 +27,7 @@
             --pico-h4-color: #1b365d; --pico-h5-color: #1b365d; --pico-h6-color: #1b365d;
             --amount-pos: #087f5b;                   /* green darkened: #05b084 is too light for text on white */
             --ok-border: #05b084; --ok-background: #d0f8e5; --ok-color: #1b365d;
+            --err-border: #c62828; --err-background: #f8d0d3; --err-color: #1b365d;   /* mint's lightness and saturation, red hue */
         }
         @media only screen and (prefers-color-scheme: dark) {
             :root:not([data-theme]) {
@@ -43,6 +44,7 @@
                 --pico-primary-inverse: #fff;
                 --amount-pos: #05b084;
                 --ok-border: #05b084; --ok-background: rgba(5, 176, 132, .14); --ok-color: #d0f8e5;
+                --err-border: #e5484d; --err-background: rgba(198, 40, 40, .2); --err-color: #f8d0d3;
             }
         }
         [data-theme=dark] {
@@ -58,6 +60,7 @@
             --pico-primary-inverse: #fff;
             --amount-pos: #05b084;
             --ok-border: #05b084; --ok-background: rgba(5, 176, 132, .14); --ok-color: #d0f8e5;
+            --err-border: #e5484d; --err-background: rgba(198, 40, 40, .2); --err-color: #f8d0d3;
         }
         .brand { display: inline-flex; align-items: center; gap: .5rem; color: var(--brand-navy); }
         table { font-size: .9em; }
@@ -68,7 +71,9 @@
         /* help text under a checkbox: Pico styles it only after text inputs; indented to the label text (box 1.25em + gap .5em + the space before the text) */
         .checkbox-help { display: block; margin: calc(var(--pico-spacing) * -.5) 0 var(--pico-spacing); padding-inline-start: 2rem; color: var(--pico-muted-color); }
         .badge { display:inline-block; padding:.1em .5em; border-radius:.4em; font-size:.8em; background: var(--pico-secondary-background); color: var(--pico-secondary-inverse); }
-        .flash-error { border-left: 4px solid #c62828; padding-left: 1em; }
+        .flash-error { border-left: 4px solid var(--err-border); background: var(--err-background); color: var(--err-color); padding: .6em 1em; border-radius: var(--pico-border-radius); }
+        ul.flash-error { padding-inline-start: 2.25em; }
+        ul.flash-error li { list-style: disc; }
         .flash-ok { border-left: 4px solid var(--ok-border); background: var(--ok-background); color: var(--ok-color); padding: .6em 1em; border-radius: var(--pico-border-radius); }
         .summary { display:flex; gap:1rem; flex-wrap:wrap; margin:2rem 0; }
         .summary article { flex:1; min-width:140px; text-align:center; margin:0; }
