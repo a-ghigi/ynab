@@ -12,6 +12,7 @@ Stack: PHP 8.2+, CodeIgniter 4.7, MySQL, PhpSpreadsheet.
 composer install
 cp env .env        # poi compilare ynab.token e database.default.*
 php spark migrate
+php spark auth:create-user tu@example.com   # chiede la password senza mostrarla
 php spark serve    # http://localhost:8080
 ```
 
@@ -83,7 +84,52 @@ Gli stessi servizi sono esposti sotto `/api` (pensati per un futuro frontend Rea
 
 Le richieste API non-GET devono avere l'header `X-Requested-With: XMLHttpRequest`. Le API non hanno il filtro CSRF e così un sito esterno non può inviarle dal browser.
 
-L'app non ha login: è pensata per uso personale in locale o in una rete fidata.
+Le API richiedono l'accesso come le pagine (cookie di sessione o "mantieni l'accesso"); senza rispondono `401`.
+
+## Accesso
+
+Tutte le pagine e le API richiedono l'accesso con email e password. Non c'è una pagina di registrazione: gli utenti si creano dal server.
+
+Tutti gli utenti vedono e modificano gli stessi dati (profili, storico, banche collegate, impostazioni Splitwise) e usano lo stesso account YNAB, Splitwise ed Enable Banking configurato in `.env`. Il login decide solo chi può entrare: crea utenti solo per persone che possono vedere tutto.
+
+```bash
+php spark auth:create-user tu@example.com    # nuovo utente
+php spark auth:set-password tu@example.com   # nuova password (se l'email non arriva), chiude tutte le sessioni
+```
+
+- **Mantieni l'accesso**: un cookie che dura 30 giorni su quel dispositivo. Ad ogni uso il segreto del cookie cambia; se qualcuno usa una copia vecchia del cookie, l'app revoca tutti i cookie di quell'utente.
+- **Password dimenticata** (dalla pagina di accesso) e **Account → Inviami il link**: l'app manda per email un link che vale 60 minuti e funziona una volta sola. Dopo il cambio vengono chiuse tutte le sessioni e tutti i "mantieni l'accesso", e arriva un'email di avviso. La risposta è la stessa sia che l'indirizzo esista sia che non esista.
+- **Tentativi**: dopo 5 password sbagliate per lo stesso indirizzo dallo stesso IP in 15 minuti, l'accesso è bloccato per il resto dei 15 minuti (20 per IP con qualunque indirizzo, 50 all'ora per indirizzo da qualunque IP). I link di cambio password sono al massimo 3 all'ora per indirizzo.
+- Password: almeno 12 caratteri, salvate con Argon2id. Token di sessione, "mantieni l'accesso" e link di reset sono salvati solo come hash.
+
+Limiti, durate e nome dell'app nelle email sono in `app/Config/Auth.php`.
+
+### Email
+
+Le email partono con la configurazione di `Config\Email` (default: la funzione `mail()` di PHP). Mittente: `email.fromEmail`, altrimenti `noreply@` il dominio di `app.baseURL`. Per SMTP:
+
+```ini
+email.fromEmail = noreply@example.com
+email.protocol = smtp
+email.SMTPHost = mail.example.com
+email.SMTPUser = noreply@example.com
+email.SMTPPass = ...
+email.SMTPPort = 465
+email.SMTPCrypto = ssl
+```
+
+### In produzione
+
+Con HTTPS, in `.env`:
+
+```ini
+CI_ENVIRONMENT = production
+app.baseURL = 'https://ynab.example.com/'
+app.forceGlobalSecureRequests = true   # redirect a HTTPS e header HSTS
+cookie.secure = true                   # cookie di sessione, CSRF e "mantieni l'accesso" solo su HTTPS
+```
+
+`app.baseURL` va sempre impostato: i link nelle email sono costruiti da lì, mai dall'header `Host` della richiesta.
 
 ## Test
 

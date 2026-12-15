@@ -96,3 +96,16 @@
 # database.default.username = ynab
 # database.default.password = 
 # database.default.DBDriver = MySQLi
+
+# Login emails (password reset): sender and, optionally, SMTP. Default: PHP mail().
+# email.fromEmail = noreply@example.com
+# email.protocol = smtp
+# email.SMTPHost = 
+# email.SMTPUser = 
+# email.SMTPPass = 
+# email.SMTPPort = 465
+# email.SMTPCrypto = ssl
+
+# Production over HTTPS: redirect to HTTPS + HSTS, cookies only over HTTPS
+# app.forceGlobalSecureRequests = true
+# cookie.secure = true

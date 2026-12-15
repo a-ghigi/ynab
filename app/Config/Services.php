@@ -2,6 +2,8 @@
 
 namespace Config;
 
+use App\Libraries\Auth\AuthService;
+use App\Libraries\Auth\Throttle;
 use App\Libraries\EnableBanking\EnableBankingClient;
 use App\Libraries\EnableBanking\EnableBankingMapper;
 use App\Libraries\EnableBanking\SessionStore;
@@ -33,6 +35,17 @@ use CodeIgniter\Config\BaseService;
  */
 class Services extends BaseService
 {
+    public static function auth(bool $getShared = true): AuthService
+    {
+        if ($getShared) {
+            return static::getSharedInstance('auth');
+        }
+
+        $db = \Config\Database::connect();
+
+        return new AuthService($db, static::session(), config(Auth::class), new Throttle($db));
+    }
+
     public static function ynab(bool $getShared = true): YnabClient
     {
         if ($getShared) {

@@ -27,6 +27,7 @@ class Filters extends BaseFilters
     public array $aliases = [
         'csrf'          => CSRF::class,
         'apiguard'      => \App\Filters\ApiGuard::class,
+        'auth'          => \App\Filters\AuthFilter::class,
         'toolbar'       => DebugToolbar::class,
         'honeypot'      => Honeypot::class,
         'invalidchars'  => InvalidChars::class,
@@ -75,11 +76,13 @@ class Filters extends BaseFilters
         'before' => [
             // 'honeypot',
             'csrf' => ['except' => ['api/*']],
+            'auth' => ['except' => ['login', 'password/*']],
             // 'invalidchars',
         ],
         'after' => [
             // 'honeypot',
             'secureheaders',
+            'auth',
         ],
     ];
 

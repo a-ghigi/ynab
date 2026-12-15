@@ -43,19 +43,35 @@
         dialog:modal { overscroll-behavior: contain; }
         dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
         #confirm-title { font-size: 1.15rem; margin: 0; }
+        .auth-box { max-width: 28rem; margin: 3rem auto; }
+        .auth-box h2 { margin-bottom: var(--pico-spacing); }
+        /* the logout button in the menu looks like the other menu links */
+        nav form.logout { margin: 0; }
+        nav form.logout button { all: unset; cursor: pointer; color: var(--pico-primary); padding: var(--pico-nav-link-spacing-vertical) var(--pico-nav-link-spacing-horizontal); margin: calc(var(--pico-nav-link-spacing-vertical) * -1) calc(var(--pico-nav-link-spacing-horizontal) * -1); border-radius: var(--pico-border-radius); }
+        nav form.logout button:hover { text-decoration: underline; }
+        nav form.logout button:focus-visible { outline: 2px solid var(--pico-primary-focus); outline-offset: 2px; }
     </style>
 </head>
 <body>
 <header class="container">
     <nav>
         <ul><li><strong>YNAB Import</strong></li></ul>
+        <?php if (service('auth')->user() !== null): ?>
         <ul>
             <li><a href="<?= site_url('splitwise') ?>">Splitwise</a></li>
             <li><a href="<?= site_url('banks') ?>">Banche</a></li>
             <li><a href="<?= site_url('import') ?>">Importa</a></li>
             <li><a href="<?= site_url('profiles') ?>">Profili</a></li>
             <li><a href="<?= site_url('runs') ?>">Storico</a></li>
+            <li><a href="<?= site_url('account') ?>">Account</a></li>
+            <li>
+                <form method="post" action="<?= site_url('logout') ?>" class="logout">
+                    <?= csrf_field() ?>
+                    <button type="submit">Esci</button>
+                </form>
+            </li>
         </ul>
+        <?php endif ?>
     </nav>
 </header>
 <main class="container">

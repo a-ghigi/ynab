@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Libraries\Auth\AuthService;
 use App\Libraries\EnableBanking\EnableBankingClient;
 use App\Libraries\Import\StatementParser;
 use App\Libraries\Ynab\YnabClient;
@@ -62,6 +63,11 @@ final class PagesTest extends CIUnitTestCase
         $ynab->method('getPlans')->willReturn([['id' => self::PLAN, 'name' => 'Casa', 'last_modified_on' => null]]);
         $ynab->method('getAccounts')->willReturn([['id' => 'a', 'name' => 'Conto', 'type' => 'checking', 'closed' => false, 'balance' => 0]]);
         Services::injectMock('ynab', $ynab);
+
+        // signed in: the login itself is tested in AuthPagesTest
+        $auth = $this->createMock(AuthService::class);
+        $auth->method('user')->willReturn(['id' => 1, 'email' => 'me@example.com']);
+        Services::injectMock('auth', $auth);
     }
 
     protected function tearDown(): void

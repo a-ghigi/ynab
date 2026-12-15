@@ -5,6 +5,18 @@ use CodeIgniter\Router\RouteCollection;
 /** @var RouteCollection $routes */
 $routes->get('/', 'Home::index');
 
+// Login and password reset (open to everyone, see the auth filter in Config\Filters)
+$routes->get('login', 'Auth::loginForm');
+$routes->post('login', 'Auth::login');
+$routes->post('logout', 'Auth::logout');
+$routes->get('password/forgot', 'Auth::forgotForm');
+$routes->post('password/forgot', 'Auth::forgot');
+$routes->get('password/reset/(:segment)', 'Auth::resetLink/$1');
+$routes->get('password/reset', 'Auth::resetForm');
+$routes->post('password/reset', 'Auth::reset');
+$routes->get('account', 'Auth::account');
+$routes->post('account/password', 'Auth::sendOwnLink');
+
 // HTML
 $routes->get('import', 'Import::index');
 $routes->post('import/analyze', 'Import::analyze');
