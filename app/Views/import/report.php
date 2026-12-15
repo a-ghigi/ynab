@@ -39,7 +39,7 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== [] || $toClear
     <article><strong><?= $summary['rows'] ?></strong>movimenti nel file</article>
     <article><strong><?= $summary['matched'] ?></strong>già su YNAB</article>
     <?php if ($holding): ?><article><strong><?= count($toMove) ?></strong>da spostare da <?= esc($holding) ?></article><?php endif ?>
-    <article><strong><?= $summary['missing'] ?></strong>mancanti su YNAB</article>
+    <article><strong><?= $summary['missing'] ?></strong><?= $committed ? 'create su YNAB' : 'da creare su YNAB' ?></article>
     <article><strong><?= $summary['ynab_only'] ?></strong>solo su YNAB</article>
 </div>
 
@@ -97,7 +97,7 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== [] || $toClear
 <?php endif ?>
 
 <section class="group">
-    <h3>➕ Mancanti su YNAB (<?= $summary['missing'] ?>)</h3>
+    <h3>➕ <?= $committed ? 'Create su YNAB' : 'Da creare su YNAB' ?> (<?= $summary['missing'] ?>)</h3>
     <?php if ($result['missing'] === []): ?>
         <p>Nessuno: tutti i movimenti del file sono già su YNAB<?= $toMove !== [] ? ' o da spostare' : '' ?>.</p>
     <?php else: ?>
