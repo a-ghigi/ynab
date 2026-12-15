@@ -213,24 +213,24 @@ class Import extends BaseController
             return redirect()->to('import/' . $id)->with('error', $e->getMessage());
         }
 
-        $msg = "Inseriti {$commit['created']} movimenti su YNAB.";
+        $msg = ($commit['created'] === 1 ? 'Inserito ' : 'Inseriti ') . plural($commit['created'], 'movimento', 'movimenti') . ' su YNAB.';
         if ($commit['moved'] > 0) {
-            $msg .= " Spostati {$commit['moved']} movimenti dall'account di appoggio.";
+            $msg .= ($commit['moved'] === 1 ? ' Spostato ' : ' Spostati ') . plural($commit['moved'], 'movimento', 'movimenti') . " dall'account di appoggio.";
         }
         if ($commit['move_failed_ids'] !== []) {
-            $msg .= ' ATTENZIONE: ' . count($commit['move_failed_ids']) . ' movimenti non risultano spostati da YNAB, controllali a mano.';
+            $msg .= ' ATTENZIONE: ' . plural(count($commit['move_failed_ids']), 'movimento non risulta spostato', 'movimenti non risultano spostati') . ' da YNAB, controllali a mano.';
         }
         if ($commit['cleared'] > 0) {
-            $msg .=  " Marcati cleared e approvati {$commit['cleared']} movimenti già presenti.";
+            $msg .= ($commit['cleared'] === 1 ? ' Marcato cleared e approvato ' : ' Marcati cleared e approvati ') . plural($commit['cleared'], 'movimento già presente', 'movimenti già presenti') . '.';
         }
         if ($commit['clear_failed_ids'] !== []) {
-            $msg .= ' ATTENZIONE: ' . count($commit['clear_failed_ids']) . ' movimenti non risultano marcati cleared e approvati da YNAB, controllali a mano.';
+            $msg .= ' ATTENZIONE: ' . plural(count($commit['clear_failed_ids']), 'movimento non risulta marcato cleared e approvato', 'movimenti non risultano marcati cleared e approvati') . ' da YNAB, controllali a mano.';
         }
         if ($commit['duplicate_import_ids'] !== []) {
-            $msg .= ' ' . count($commit['duplicate_import_ids']) . ' già presenti (import_id duplicato) e ignorati.';
+            $msg .= ' ' . plural(count($commit['duplicate_import_ids']), 'già presente (import_id duplicato) e ignorato', 'già presenti (import_id duplicato) e ignorati') . '.';
         }
         if ($commit['unlinked'] > 0) {
-            $msg .= " {$commit['unlinked']} creati senza import_id, perché YNAB li avrebbe fusi con un movimento inserito a mano dello stesso importo.";
+            $msg .= ' ' . plural($commit['unlinked'], "creato senza import_id, perché YNAB l'avrebbe fuso", 'creati senza import_id, perché YNAB li avrebbe fusi') . ' con un movimento inserito a mano dello stesso importo.';
         }
 
         return redirect()->to('import/' . $id)->with('message', $msg);

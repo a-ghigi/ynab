@@ -12,6 +12,7 @@ $holding   = $run['holding_account_name'] ?? null;
 $needsConfirm = static fn (array $tx): bool => \App\Libraries\Import\ReconcileService::statusChanges($tx) !== [];
 $toClear   = array_filter($result['matched'], static fn ($mt) => $needsConfirm($mt['ynab']));
 $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== [] || $toClear !== []);
+$cleared   = array_sum(array_map(static fn ($c) => (int) ($c['cleared'] ?? 0), $commits));
 ?>
 <?= $this->extend('layout') ?>
 <?= $this->section('content') ?>
@@ -36,22 +37,22 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== [] || $toClear
 </form>
 
 <div class="summary">
-    <article><strong><?= $summary['rows'] ?></strong>movimenti nel file</article>
+    <article><strong><?= $summary['rows'] ?></strong><?= $summary['rows'] === 1 ? 'movimento' : 'movimenti' ?> nel file</article>
     <article><strong><?= $summary['matched'] ?></strong>già su YNAB</article>
     <?php if ($holding): ?><article><strong><?= count($toMove) ?></strong>da spostare da <?= esc($holding) ?></article><?php endif ?>
-    <article><strong><?= $summary['missing'] ?></strong><?= $committed ? 'create su YNAB' : 'da creare su YNAB' ?></article>
+    <article><strong><?= $summary['missing'] ?></strong><?= $committed ? ($summary['missing'] === 1 ? 'creato' : 'creati') : 'da creare' ?> su YNAB</article>
     <article><strong><?= $summary['ynab_only'] ?></strong>solo su YNAB</article>
 </div>
 
 <?php foreach ($commits as $commit): ?>
     <article>
         <strong>Conferma del <?= esc($commit['committed_at']) ?>:</strong>
-        <?= $commit['created'] ?> movimenti creati su YNAB<?php if ($commit['duplicate_import_ids']): ?>, <?= count($commit['duplicate_import_ids']) ?> già presenti (import_id duplicato)<?php endif ?><?php if (! empty($commit['moved'])): ?>, <?= $commit['moved'] ?> spostati da <?= esc($holding ?? 'account di appoggio') ?><?php endif ?><?php if (! empty($commit['cleared'])): ?>, <?= $commit['cleared'] ?> marcati cleared e approvati<?php endif ?><?php if (! empty($commit['unlinked'])): ?>, <?= $commit['unlinked'] ?> creati senza import_id (YNAB li avrebbe fusi con un movimento inserito a mano)<?php endif ?>.
+        <?= plural($commit['created'], 'movimento creato', 'movimenti creati') ?> su YNAB<?php if ($commit['duplicate_import_ids']): ?>, <?= plural(count($commit['duplicate_import_ids']), 'già presente', 'già presenti') ?> (import_id duplicato)<?php endif ?><?php if (! empty($commit['moved'])): ?>, <?= plural($commit['moved'], 'spostato', 'spostati') ?> da <?= esc($holding ?? 'account di appoggio') ?><?php endif ?><?php if (! empty($commit['cleared'])): ?>, <?= plural($commit['cleared'], 'marcato cleared e approvato', 'marcati cleared e approvati') ?><?php endif ?><?php if (! empty($commit['unlinked'])): ?>, <?= plural($commit['unlinked'], "creato senza import_id (YNAB l'avrebbe fuso con un movimento inserito a mano)", 'creati senza import_id (YNAB li avrebbe fusi con un movimento inserito a mano)') ?><?php endif ?>.
         <?php if (! empty($commit['move_failed_ids'])): ?>
-            <p class="flash-error"><?= count($commit['move_failed_ids']) ?> movimenti non risultano spostati da YNAB: controllali a mano nell'account <?= esc($holding ?? '') ?>.</p>
+            <p class="flash-error"><?= plural(count($commit['move_failed_ids']), 'movimento non risulta spostato', 'movimenti non risultano spostati') ?> da YNAB: controllali a mano nell'account <?= esc($holding ?? '') ?>.</p>
         <?php endif ?>
         <?php if (! empty($commit['clear_failed_ids'])): ?>
-            <p class="flash-error"><?= count($commit['clear_failed_ids']) ?> movimenti non risultano marcati cleared e approvati da YNAB: controllali a mano.</p>
+            <p class="flash-error"><?= plural(count($commit['clear_failed_ids']), 'movimento non risulta marcato cleared e approvato', 'movimenti non risultano marcati cleared e approvati') ?> da YNAB: controllali a mano.</p>
         <?php endif ?>
     </article>
 <?php endforeach ?>
@@ -97,7 +98,7 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== [] || $toClear
 <?php endif ?>
 
 <section class="group">
-    <h3>➕ <?= $committed ? 'Create su YNAB' : 'Da creare su YNAB' ?> (<?= $summary['missing'] ?>)</h3>
+    <h3>➕ <?= $committed ? 'Creati su YNAB' : 'Da creare su YNAB' ?> (<?= $summary['missing'] ?>)</h3>
     <?php if ($result['missing'] === []): ?>
         <p>Nessuno: tutti i movimenti del file sono già su YNAB<?= $toMove !== [] ? ' o da spostare' : '' ?>.</p>
     <?php else: ?>
@@ -158,7 +159,7 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== [] || $toClear
 </section>
 
 <details class="group"<?= $toClear !== [] && ! $committed ? ' open' : '' ?>>
-    <summary><h3 style="display:inline">✅ Già presenti su YNAB (<?= $summary['matched'] ?>)</h3><?php if ($toClear !== []): ?> <span class="muted">· <?= count($toClear) ?> da marcare cleared e approvare</span><?php endif ?></summary>
+    <summary><h3 style="display:inline">✅ Già presenti su YNAB (<?= $summary['matched'] ?>)</h3><?php if ($committed && $cleared > 0): ?> <span class="muted">· <?= plural($cleared, 'marcato cleared e approvato', 'marcati cleared e approvati') ?></span><?php elseif (! $committed && $toClear !== []): ?> <span class="muted">· <?= count($toClear) ?> da marcare cleared e approvare</span><?php endif ?></summary>
     <?php if ($toClear !== []): ?>
         <p class="muted">Alla conferma, i movimenti selezionati vengono marcati <em>cleared</em> (se ora <em>uncleared</em>) e approvati: l'estratto conto li conferma. I <em>reconciled</em> restano tali.</p>
     <?php endif ?>

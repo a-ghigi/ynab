@@ -20,6 +20,14 @@ if (! function_exists('date_it')) {
     }
 }
 
+if (! function_exists('plural')) {
+    /** "1 movimento" or "3 movimenti": the count followed by the word that agrees with it. */
+    function plural(int|string $n, string $one, string $many): string
+    {
+        return $n . ' ' . ((int) $n === 1 ? $one : $many);
+    }
+}
+
 if (! function_exists('row_dates')) {
     /**
      * HTML for a statement row's date, plus the check date when it differs.

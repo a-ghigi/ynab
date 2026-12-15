@@ -166,9 +166,9 @@ class Splitwise extends BaseController
             return redirect()->to('splitwise/' . $id)->with('error', $e->getMessage());
         }
 
-        $msg = "Inseriti {$commit['created']} movimenti su YNAB.";
+        $msg = ($commit['created'] === 1 ? 'Inserito ' : 'Inseriti ') . plural($commit['created'], 'movimento', 'movimenti') . ' su YNAB.';
         if ($commit['duplicate_import_ids'] !== []) {
-            $msg .= ' ' . count($commit['duplicate_import_ids']) . ' già presenti (import_id duplicato) e ignorati.';
+            $msg .= ' ' . plural(count($commit['duplicate_import_ids']), 'già presente (import_id duplicato) e ignorato', 'già presenti (import_id duplicato) e ignorati') . '.';
         }
 
         return redirect()->to('splitwise/' . $id)->with('message', $msg);

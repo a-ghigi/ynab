@@ -39,16 +39,16 @@ $account = static fn (?string $id): string => esc($accounts[$id] ?? (string) $id
 </form>
 
 <div class="summary">
-    <article><strong><?= $summary['expenses'] ?></strong>spese Splitwise</article>
+    <article><strong><?= $summary['expenses'] ?></strong><?= $summary['expenses'] === 1 ? 'spesa' : 'spese' ?> Splitwise</article>
     <article><strong><?= $summary['present'] ?></strong>già su YNAB</article>
-    <article><strong><?= $summary['missing'] ?></strong><?= $committed ? 'create' : 'da creare' ?></article>
-    <article><strong><?= count($result['warnings']) ?></strong>ignorate</article>
+    <article><strong><?= $summary['missing'] ?></strong><?= $committed ? ($summary['missing'] === 1 ? 'creata' : 'create') : 'da creare' ?></article>
+    <article><strong><?= count($result['warnings']) ?></strong><?= count($result['warnings']) === 1 ? 'ignorata' : 'ignorate' ?></article>
 </div>
 
 <?php foreach ($commits as $commit): ?>
     <article>
         <strong>Conferma del <?= esc($commit['committed_at']) ?>:</strong>
-        <?= $commit['created'] ?> movimenti creati su YNAB<?php if ($commit['duplicate_import_ids']): ?>, <?= count($commit['duplicate_import_ids']) ?> già presenti (import_id duplicato)<?php endif ?><?php if (! empty($commit['counterparts_cleared'])): ?>, <?= $commit['counterparts_cleared'] ?> trasferimenti marcati cleared e approvati sul conto <?= esc($run['holding_account_name'] ?? 'Splitwise') ?><?php endif ?>.
+        <?= plural($commit['created'], 'movimento creato', 'movimenti creati') ?> su YNAB<?php if ($commit['duplicate_import_ids']): ?>, <?= plural(count($commit['duplicate_import_ids']), 'già presente', 'già presenti') ?> (import_id duplicato)<?php endif ?><?php if (! empty($commit['counterparts_cleared'])): ?>, <?= plural($commit['counterparts_cleared'], 'trasferimento marcato cleared e approvato', 'trasferimenti marcati cleared e approvati') ?> sul conto <?= esc($run['holding_account_name'] ?? 'Splitwise') ?><?php endif ?>.
         <?php if (! empty($commit['counterparts_error'])): ?>
             <p class="flash-error">Trasferimenti non marcati cleared e approvati sul conto <?= esc($run['holding_account_name'] ?? 'Splitwise') ?>: <?= esc($commit['counterparts_error']) ?>. Le transazioni sono state create: marcarli a mano.</p>
         <?php endif ?>
