@@ -12,16 +12,64 @@
           crossorigin="anonymous" referrerpolicy="no-referrer">
     <style>
         :root { --pico-font-size: 95%; }
+        /* Y-arrow palette (favicon): navy #1b365d, blue #2c53d6, green #05b084, mint #d0f8e5.
+           Same selectors as Pico's themes, so these win by coming later. */
+        :root:not([data-theme=dark]), [data-theme=light] {
+            --brand-navy: #1b365d;
+            --pico-primary: #2c53d6;
+            --pico-primary-background: #2c53d6;
+            --pico-primary-underline: rgba(44, 83, 214, .5);
+            --pico-primary-hover: #1b365d;
+            --pico-primary-hover-background: #1b365d;
+            --pico-primary-focus: rgba(44, 83, 214, .4);
+            --pico-primary-inverse: #fff;
+            --pico-h1-color: #1b365d; --pico-h2-color: #1b365d; --pico-h3-color: #1b365d;
+            --pico-h4-color: #1b365d; --pico-h5-color: #1b365d; --pico-h6-color: #1b365d;
+            --amount-pos: #087f5b;                   /* green darkened: #05b084 is too light for text on white */
+            --ok-border: #05b084; --ok-background: #d0f8e5; --ok-color: #1b365d;
+        }
+        @media only screen and (prefers-color-scheme: dark) {
+            :root:not([data-theme]) {
+                /* navy would vanish on the dark background: Pico's own dark heading colours */
+                --pico-h1-color: #f0f1f3; --pico-h2-color: #e0e3e7; --pico-h3-color: #c2c7d0;
+                --pico-h4-color: #b3b9c5; --pico-h5-color: #a4acba; --pico-h6-color: #8891a4;
+                --brand-navy: #f0f1f3;
+                --pico-primary: #5b8def;
+                --pico-primary-background: #2c53d6;
+                --pico-primary-underline: rgba(91, 141, 239, .5);
+                --pico-primary-hover: #8fb0f5;
+                --pico-primary-hover-background: #3d63e0;
+                --pico-primary-focus: rgba(91, 141, 239, .45);
+                --pico-primary-inverse: #fff;
+                --amount-pos: #05b084;
+                --ok-border: #05b084; --ok-background: rgba(5, 176, 132, .14); --ok-color: #d0f8e5;
+            }
+        }
+        [data-theme=dark] {
+            --pico-h1-color: #f0f1f3; --pico-h2-color: #e0e3e7; --pico-h3-color: #c2c7d0;
+            --pico-h4-color: #b3b9c5; --pico-h5-color: #a4acba; --pico-h6-color: #8891a4;
+            --brand-navy: #f0f1f3;
+            --pico-primary: #5b8def;
+            --pico-primary-background: #2c53d6;
+            --pico-primary-underline: rgba(91, 141, 239, .5);
+            --pico-primary-hover: #8fb0f5;
+            --pico-primary-hover-background: #3d63e0;
+            --pico-primary-focus: rgba(91, 141, 239, .45);
+            --pico-primary-inverse: #fff;
+            --amount-pos: #05b084;
+            --ok-border: #05b084; --ok-background: rgba(5, 176, 132, .14); --ok-color: #d0f8e5;
+        }
+        .brand { display: inline-flex; align-items: center; gap: .5rem; color: var(--brand-navy); }
         table { font-size: .9em; }
         td.num, th.num { text-align: right; white-space: nowrap; }
         td.date { white-space: nowrap; }
-        .neg { color: #c62828; } .pos { color: #2e7d32; }
+        .neg { color: #c62828; } .pos { color: var(--amount-pos); }
         .muted { color: var(--pico-muted-color); font-size: .85em; }
         /* help text under a checkbox: Pico styles it only after text inputs; indented to the label text (box 1.25em + gap .5em + the space before the text) */
         .checkbox-help { display: block; margin: calc(var(--pico-spacing) * -.5) 0 var(--pico-spacing); padding-inline-start: 2rem; color: var(--pico-muted-color); }
         .badge { display:inline-block; padding:.1em .5em; border-radius:.4em; font-size:.8em; background: var(--pico-secondary-background); color: var(--pico-secondary-inverse); }
         .flash-error { border-left: 4px solid #c62828; padding-left: 1em; }
-        .flash-ok { border-left: 4px solid #2e7d32; padding-left: 1em; }
+        .flash-ok { border-left: 4px solid var(--ok-border); background: var(--ok-background); color: var(--ok-color); padding: .6em 1em; border-radius: var(--pico-border-radius); }
         .summary { display:flex; gap:1rem; flex-wrap:wrap; margin:2rem 0; }
         .summary article { flex:1; min-width:140px; text-align:center; margin:0; }
         .summary strong { font-size:1.8em; display:block; }
@@ -58,7 +106,7 @@
 <body>
 <header class="container">
     <nav>
-        <ul><li><strong>YNAB Import</strong></li></ul>
+        <ul><li><strong class="brand"><img src="<?= base_url('favicon.svg') ?>" alt="" width="24" height="24">YNAB Import</strong></li></ul>
         <?php if (service('auth')->user() !== null): ?>
         <ul>
             <li><a href="<?= site_url('splitwise') ?>">Splitwise</a></li>

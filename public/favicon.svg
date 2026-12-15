@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <!-- Y-arrow: the Y of YNAB that ends in a downward (import) arrow, navy left, green right -->
   <style>
-    .l { fill: #1b365d; } .r { fill: #12b886; }
+    .l { fill: #1b365d; } .r { fill: #05b084; }
     /* dark browser tabs: a lighter blue, navy would vanish */
     @media (prefers-color-scheme: dark) { .l { fill: #5b8def; } }
   </style>
