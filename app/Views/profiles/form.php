@@ -83,9 +83,9 @@ $chk = static fn (string $f) => (old($f) !== null ? (bool) old($f) : ! empty($pr
         <label><input type="radio" name="amount_mode" value="single" <?= $v('amount_mode') === 'single' ? 'checked' : '' ?>> Una colonna con segno (negativo = uscita)</label>
         <label><input type="radio" name="amount_mode" value="debit_credit" <?= $v('amount_mode') === 'debit_credit' ? 'checked' : '' ?>> Due colonne Dare (uscite) / Avere (entrate)</label>
         <div class="grid">
-            <label>Colonna importo <input name="col_amount" value="<?= esc((string) $v('col_amount'), 'attr') ?>"></label>
-            <label>Colonna dare / uscite <input name="col_debit" value="<?= esc((string) $v('col_debit'), 'attr') ?>"></label>
-            <label>Colonna avere / entrate <input name="col_credit" value="<?= esc((string) $v('col_credit'), 'attr') ?>"></label>
+            <label data-amount-mode="single">Colonna importo <input name="col_amount" value="<?= esc((string) $v('col_amount'), 'attr') ?>" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+            <label data-amount-mode="debit_credit">Colonna dare / uscite <input name="col_debit" value="<?= esc((string) $v('col_debit'), 'attr') ?>" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
+            <label data-amount-mode="debit_credit">Colonna avere / entrate <input name="col_credit" value="<?= esc((string) $v('col_credit'), 'attr') ?>" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false"></label>
         </div>
         <div class="grid">
             <label>Separatore decimale
@@ -195,6 +195,20 @@ $chk = static fn (string $f) => (old($f) !== null ? (bool) old($f) : ! empty($pr
         loadAccounts(plan, account, holding);
     });
     if (plan.value) loadAccounts(plan, account, holding);
+
+    // shows the amount columns of the chosen mode; their values are kept, so switching back loses nothing
+    const modes = document.querySelectorAll('input[name="amount_mode"]');
+    function applyAmountMode() {
+        const mode = document.querySelector('input[name="amount_mode"]:checked')?.value;
+        if (!mode) return;
+        document.querySelectorAll('[data-amount-mode]').forEach(el => {
+            const on = el.dataset.amountMode === mode;
+            el.hidden = !on;
+            el.querySelector('input').required = on && (mode === 'single' || el.querySelector('[name="col_debit"]') !== null);
+        });
+    }
+    modes.forEach(r => r.addEventListener('change', applyAmountMode));
+    applyAmountMode();
 })();
 </script>
 <?= $this->endSection() ?>
