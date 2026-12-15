@@ -63,7 +63,7 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== [] || $toClear
     </details>
 <?php endif ?>
 
-<form method="post" id="commit-form" action="<?= site_url('import/' . $run['id'] . '/commit') ?>">
+<form method="post" id="commit-form" action="<?= site_url('import/' . $run['id'] . '/commit') ?>" data-confirm="Applicare su YNAB i movimenti selezionati?">
     <?= csrf_field() ?>
 
 <?php if ($holding): ?>
@@ -129,7 +129,7 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== [] || $toClear
 </section>
 
     <?php if ($canCommit): ?>
-        <button type="submit" onclick="return confirm('Applicare su YNAB i movimenti selezionati?')">Conferma su YNAB i selezionati</button>
+        <button type="submit">Conferma su YNAB i selezionati</button>
         <?php if ($toClear !== []): ?><p class="muted">Include i movimenti da marcare cleared e approvare selezionati in «Già presenti su YNAB».</p><?php endif ?>
     <?php endif ?>
 </form>

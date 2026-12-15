@@ -31,6 +31,18 @@
         .row-actions button, [role=button].small { width: auto; margin: 0; padding: .15em .55em; font-size: .85em; }
         .group-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; margin-bottom: var(--pico-typography-spacing-vertical); }
         .group-head > h3 { margin: 0; }
+        /* a button that looks like a small link (actions next to a field) */
+        button.link { all: unset; display: block; width: fit-content; margin: calc(var(--pico-spacing) * -.75) 0 var(--pico-spacing); cursor: pointer; color: var(--pico-primary); font-size: .875em; }
+        button.link:hover { text-decoration: underline; }
+        button.link:focus-visible { outline: 2px solid var(--pico-primary-focus); outline-offset: 2px; }
+        button.link[aria-busy=true] { cursor: progress; opacity: .6; }
+        /* a checkbox in a .grid next to text inputs: lined up with their bottom edge */
+        .grid > .grid-check { align-self: end; margin-bottom: calc(var(--pico-spacing) + .5em); }
+        .field-error:empty { margin: 0; }
+        .field-error { display: block; color: #c62828; margin-bottom: var(--pico-spacing); }
+        dialog:modal { overscroll-behavior: contain; }
+        dialog::backdrop { overflow: hidden; overscroll-behavior: contain; }
+        #confirm-title { font-size: 1.15rem; margin: 0; }
     </style>
 </head>
 <body>
@@ -59,6 +71,77 @@
 
     <?= $this->renderSection('content') ?>
 </main>
+
+<dialog id="confirm-dialog" aria-labelledby="confirm-title" closedby="any">
+    <article>
+        <h1 id="confirm-title"></h1>
+        <footer>
+            <form method="dialog">
+                <button value="cancel" class="secondary" autofocus>Annulla</button>
+                <button value="ok">Conferma</button>
+            </form>
+        </footer>
+    </article>
+</dialog>
+
+<script>
+// POST forms: <form data-confirm="Question?"> asks in a dialog before sending, and a form
+// already sent is not sent again (double click, Enter pressed twice) while the next page loads.
+(() => {
+    const dialog = document.getElementById('confirm-dialog');
+    const title = document.getElementById('confirm-title');
+    const confirmed = new WeakSet();
+    const submitButtons = form => [...form.elements].filter(el => el.type === 'submit');
+
+    document.addEventListener('submit', e => {
+        const form = e.target;
+        if (e.defaultPrevented || form.method !== 'post') return;
+
+        if (form.dataset.confirm && !confirmed.has(form)) {
+            e.preventDefault();
+            const submitter = e.submitter;
+            title.textContent = form.dataset.confirm;
+            dialog.returnValue = '';
+            dialog.addEventListener('close', () => {
+                const ok = dialog.returnValue === 'ok';
+                dialog.returnValue = '';
+                if (ok) {
+                    confirmed.add(form);
+                    form.requestSubmit(submitter);
+                }
+            }, { once: true });
+            dialog.showModal();
+            return;
+        }
+        confirmed.delete(form);
+
+        if (form.dataset.submitting) {
+            e.preventDefault();
+            return;
+        }
+        form.dataset.submitting = '1';
+        e.submitter?.setAttribute('aria-busy', 'true');
+        // after the browser has read the clicked button's name and value
+        setTimeout(() => submitButtons(form).filter(b => !b.disabled).forEach(b => {
+            b.disabled = true;
+            b.dataset.sending = '1';
+        }));
+    });
+
+    // back from the next page: the restored page must be usable again
+    window.addEventListener('pageshow', e => {
+        if (!e.persisted) return;
+        document.querySelectorAll('form[data-submitting]').forEach(form => {
+            delete form.dataset.submitting;
+            submitButtons(form).filter(b => b.dataset.sending).forEach(b => {
+                b.disabled = false;
+                delete b.dataset.sending;
+            });
+            form.querySelector('[aria-busy]')?.removeAttribute('aria-busy');
+        });
+    });
+})();
+</script>
 <?= $this->renderSection('scripts') ?>
 </body>
 </html>

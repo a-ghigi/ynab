@@ -62,7 +62,7 @@ $account = static fn (?string $id): string => esc($accounts[$id] ?? (string) $id
     </details>
 <?php endif ?>
 
-<form method="post" action="<?= site_url('splitwise/' . $run['id'] . '/commit') ?>">
+<form method="post" action="<?= site_url('splitwise/' . $run['id'] . '/commit') ?>" data-confirm="Creare su YNAB i movimenti delle spese selezionate?">
     <?= csrf_field() ?>
 <section class="group">
     <h3>➕ <?= $committed ? 'Create su YNAB' : 'Da creare su YNAB' ?> (<?= $summary['missing'] ?>)</h3>
@@ -111,7 +111,7 @@ $account = static fn (?string $id): string => esc($accounts[$id] ?? (string) $id
 </section>
 
     <?php if (! $committed && $insertableCount > 0): ?>
-        <button type="submit" onclick="return confirm('Creare su YNAB i movimenti delle spese selezionate?')">Crea su YNAB le selezionate</button>
+        <button type="submit">Crea su YNAB le selezionate</button>
     <?php endif ?>
 </form>
 

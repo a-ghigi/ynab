@@ -18,7 +18,7 @@ $last = count($list) - 1;
             <td><?= esc($p['col_date']) ?> <span class="muted">(<?= esc($p['date_format']) ?>)</span></td>
             <td><?= $p['amount_mode'] === 'single' ? esc($p['col_amount']) : esc($p['col_debit'] . ' / ' . $p['col_credit']) ?><?= $p['invert_sign'] ? ' <span class="badge">segno invertito</span>' : '' ?></td>
             <td>
-                <form method="post" action="<?= site_url('profiles/' . $p['id'] . '/delete') ?>" style="margin:0" onsubmit="return confirm('Eliminare il profilo?')">
+                <form method="post" action="<?= site_url('profiles/' . $p['id'] . '/delete') ?>" style="margin:0" data-confirm="Eliminare il profilo «<?= esc($p['name'], 'attr') ?>»?">
                     <?= csrf_field() ?>
                     <button type="submit" class="secondary outline" style="padding:.2em .6em;margin:0">Elimina</button>
                 </form>
