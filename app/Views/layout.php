@@ -106,6 +106,9 @@
         nav form.logout button { all: unset; cursor: pointer; color: var(--pico-primary); padding: var(--pico-nav-link-spacing-vertical) var(--pico-nav-link-spacing-horizontal); margin: calc(var(--pico-nav-link-spacing-vertical) * -1) calc(var(--pico-nav-link-spacing-horizontal) * -1); border-radius: var(--pico-border-radius); }
         nav form.logout button:hover { text-decoration: underline; }
         nav form.logout button:focus-visible { outline: 2px solid var(--pico-primary-focus); outline-offset: 2px; }
+        /* while sending: no Pico spinner, it would widen the button and push the other links left */
+        nav form.logout button[aria-busy=true] { cursor: progress; opacity: .6; }
+        nav form.logout button[aria-busy=true]::before { display: none; }
         /* Menu: inline when the links fit in the row (.is-wide, set by the script at the bottom),
            otherwise a popover opened by the ⋮ button. Without script it stays a popover. */
         .site-header nav > * { flex-shrink: 0; }
