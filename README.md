@@ -125,7 +125,7 @@ Con HTTPS, in `.env`:
 ```ini
 CI_ENVIRONMENT = production
 app.baseURL = 'https://ynab.example.com/'
-app.forceGlobalSecureRequests = true   # redirect a HTTPS e header HSTS
+app.forceGlobalSecureRequests = true   # redirect a HTTPS e header HSTS (1 anno) su ogni risposta
 cookie.secure = true                   # cookie di sessione, CSRF e "mantieni l'accesso" solo su HTTPS
 ```
 

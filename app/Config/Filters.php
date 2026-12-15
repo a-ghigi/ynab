@@ -28,6 +28,7 @@ class Filters extends BaseFilters
         'csrf'          => CSRF::class,
         'apiguard'      => \App\Filters\ApiGuard::class,
         'auth'          => \App\Filters\AuthFilter::class,
+        'hsts'          => \App\Filters\Hsts::class,
         'toolbar'       => DebugToolbar::class,
         'honeypot'      => Honeypot::class,
         'invalidchars'  => InvalidChars::class,
@@ -57,6 +58,7 @@ class Filters extends BaseFilters
             'pagecache',  // Web Page Caching
         ],
         'after' => [
+            'hsts',        // Strict-Transport-Security on every HTTPS response
             'pagecache',   // Web Page Caching
             'performance', // Performance Metrics
             'toolbar',     // Debug Toolbar
