@@ -17,10 +17,9 @@
     </p>
     <form method="post" action="<?= site_url('splitwise/analyze') ?>">
         <?= csrf_field() ?>
-        <label>Spese create o modificate dal giorno
-            <input type="date" name="since" value="<?= esc(old('since') ?? $since, 'attr') ?>" max="<?= date('Y-m-d') ?>" required>
-            <small>Conta il giorno in cui la spesa è stata inserita o modificata su Splitwise, non la sua data: si leggono anche le spese con data precedente. Di default è il giorno dell'ultima analisi. Le spese già su YNAB vengono riconosciute e non si duplicano.</small>
-        </label>
+        <label for="since">Spese create o modificate dal giorno</label>
+        <input type="date" name="since" value="<?= esc(old('since') ?? $since, 'attr') ?>" id="since" max="<?= date('Y-m-d') ?>" required aria-describedby="since-help">
+        <small id="since-help">Conta il giorno in cui la spesa è stata inserita o modificata su Splitwise, non la sua data: si leggono anche le spese con data precedente. Di default è il giorno dell'ultima analisi. Le spese già su YNAB vengono riconosciute e non si duplicano.</small>
         <button type="submit">Analizza</button>
     </form>
 <?php endif ?>

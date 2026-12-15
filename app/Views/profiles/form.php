@@ -11,7 +11,7 @@ $chk = static fn (string $f) => (old($f) !== null ? (bool) old($f) : ! empty($pr
 
 <form method="post" action="<?= site_url($isNew ? 'profiles' : 'profiles/' . $profile['id']) ?>">
     <?= csrf_field() ?>
-    <label>Nome <input name="name" value="<?= esc($v('name'), 'attr') ?>" required maxlength="100" placeholder="es. Banca X conto corrente"></label>
+    <label>Nome <input name="name" value="<?= esc($v('name'), 'attr') ?>" required maxlength="100" autocomplete="off" placeholder="es. Banca X conto corrente"></label>
 
     <fieldset>
         <legend><strong>File</strong></legend>
@@ -43,9 +43,9 @@ $chk = static fn (string $f) => (old($f) !== null ? (bool) old($f) : ! empty($pr
                 <input type="number" name="skip_rows" min="0" max="999" value="<?= esc((string) $v('skip_rows'), 'attr') ?>">
             </label>
             <label>Delimitatore di testo CSV
-                <input name="enclosure" maxlength="1" value="<?= esc($v('enclosure'), 'attr') ?>">
+                <input name="enclosure" maxlength="1" value="<?= esc($v('enclosure'), 'attr') ?>" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
             </label>
-            <label style="margin-top:2.2em"><input type="checkbox" name="has_header" value="1" <?= $chk('has_header') ?>> La prima riga (dopo quelle saltate) è l'intestazione</label>
+            <label class="grid-check"><input type="checkbox" name="has_header" value="1" <?= $chk('has_header') ?>> La prima riga (dopo quelle saltate) è l'intestazione</label>
         </div>
     </fieldset>
 
@@ -58,23 +58,33 @@ $chk = static fn (string $f) => (old($f) !== null ? (bool) old($f) : ! empty($pr
             Usando i nomi, la riga d'intestazione viene trovata da sola anche se sopra ci sono titoli o righe vuote.
         </p>
         <div class="grid">
-            <label>Colonna data
-                <input name="col_date" value="<?= esc($v('col_date'), 'attr') ?>" required>
-                <small>Data con cui il movimento viene inserito su YNAB</small>
-            </label>
-            <label>Colonna data per il controllo <small class="muted">(facoltativa)</small>
-                <input name="col_check_date" value="<?= esc((string) $v('col_check_date'), 'attr') ?>">
-                <small>Es. <code>Data Op.</code> se sopra c'è la data valuta: definisce il periodo dell'estratto (per “solo su YNAB”) e vale come data alternativa nel confronto</small>
-            </label>
-            <label>Formato data
-                <input name="date_format" value="<?= esc($v('date_format'), 'attr') ?>" required list="date-formats">
+            <div>
+                <label for="col-date">Colonna data</label>
+                <input name="col_date" id="col-date" value="<?= esc($v('col_date'), 'attr') ?>" required autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="col-date-help">
+                <small id="col-date-help">Data con cui il movimento viene inserito su YNAB</small>
+            </div>
+            <div>
+                <label for="col-check-date">Colonna data per il controllo <small class="muted">(facoltativa)</small></label>
+                <input name="col_check_date" id="col-check-date" value="<?= esc((string) $v('col_check_date'), 'attr') ?>" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="col-check-date-help">
+                <small id="col-check-date-help">Es. <code>Data Op.</code> se sopra c'è la data valuta: definisce il periodo dell'estratto (per “solo su YNAB”) e vale come data alternativa nel confronto</small>
+            </div>
+            <div>
+                <label for="date-format">Formato data</label>
+                <input name="date_format" id="date-format" value="<?= esc($v('date_format'), 'attr') ?>" required list="date-formats" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="date-format-help">
+                <small id="date-format-help">Formato PHP; nei file XLSX le date vere vengono riconosciute da sole.</small>
                 <datalist id="date-formats"><option>d/m/Y</option><option>d/m/y</option><option>d-m-Y</option><option>d.m.Y</option><option>Y-m-d</option><option>m/d/Y</option></datalist>
-                <small>Formato PHP; nei file XLSX le date vere vengono riconosciute da sole.</small>
-            </label>
+            </div>
         </div>
         <div class="grid">
-            <label>Beneficiario <input name="col_payee" value="<?= esc((string) $v('col_payee'), 'attr') ?>"></label>
-            <label>Note / descrizione <input name="col_memo" value="<?= esc((string) $v('col_memo'), 'attr') ?>"><small>Più colonne separate da virgola</small></label>
+            <div>
+                <label for="col-payee">Colonna beneficiario <small class="muted">(facoltativa)</small></label>
+                <input name="col_payee" id="col-payee" value="<?= esc((string) $v('col_payee'), 'attr') ?>" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
+            </div>
+            <div>
+                <label for="col-memo">Colonne note / descrizione <small class="muted">(facoltative)</small></label>
+                <input name="col_memo" id="col-memo" value="<?= esc((string) $v('col_memo'), 'attr') ?>" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="col-memo-help">
+                <small id="col-memo-help">Più colonne separate da virgola</small>
+            </div>
         </div>
     </fieldset>
 
@@ -100,29 +110,33 @@ $chk = static fn (string $f) => (old($f) !== null ? (bool) old($f) : ! empty($pr
                     <option value="" <?= $sel('thousands_sep', '') ?>>Nessuno</option>
                 </select>
             </label>
-            <label style="margin-top:2.2em"><input type="checkbox" name="invert_sign" value="1" <?= $chk('invert_sign') ?>> Inverti segno <span class="muted">(es. carte con spese positive)</span></label>
+            <label class="grid-check"><input type="checkbox" name="invert_sign" value="1" <?= $chk('invert_sign') ?>> Inverti segno <span class="muted">(es. carte con spese positive)</span></label>
         </div>
     </fieldset>
 
     <fieldset>
         <legend><strong>Destinazione YNAB predefinita</strong> <span class="muted">(facoltativa)</span></legend>
         <div class="grid">
-            <label>Plan
-                <select name="default_plan_id" id="plan">
+            <div>
+                <label for="plan">Plan</label>
+                <select name="default_plan_id" id="plan" aria-describedby="plan-error">
                     <option value="">—</option>
                     <?php foreach ($plans as $plan): ?>
                         <option value="<?= esc($plan['id'], 'attr') ?>" <?= $sel('default_plan_id', $plan['id']) ?>><?= esc($plan['name']) ?></option>
                     <?php endforeach ?>
                 </select>
-                <a href="#" data-refresh-accounts data-plan="plan" data-accounts="account,holding"><small>↻ Aggiorna conti da YNAB</small></a>
-            </label>
-            <label>Account
+                <button type="button" class="link" data-refresh-accounts data-plan="plan" data-accounts="account,holding">↻ Aggiorna conti da YNAB</button>
+                <small id="plan-error" class="field-error" role="status"></small>
+            </div>
+            <div>
+                <label for="account">Account</label>
                 <select name="default_account_id" id="account" data-selected="<?= esc((string) $v('default_account_id'), 'attr') ?>"><option value="">—</option></select>
-            </label>
-            <label>Account di appoggio <small>(es. Splitwise)</small>
-                <select name="default_holding_account_id" id="holding" data-selected="<?= esc((string) $v('default_holding_account_id'), 'attr') ?>"><option value="">—</option></select>
-                <small>Movimenti con flag rosso da spostare sull'account invece di crearli</small>
-            </label>
+            </div>
+            <div>
+                <label for="holding">Account di appoggio <small>(es. Splitwise)</small></label>
+                <select name="default_holding_account_id" id="holding" aria-describedby="holding-help" data-selected="<?= esc((string) $v('default_holding_account_id'), 'attr') ?>"><option value="">—</option></select>
+                <small id="holding-help">Movimenti con flag rosso da spostare sull'account invece di crearli</small>
+            </div>
         </div>
     </fieldset>
 

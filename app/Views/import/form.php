@@ -41,57 +41,58 @@
 
     <?php if ($bankAccounts !== []): ?>
     <div data-source="bank">
-        <label>Conto bancario
-            <select name="bank_account_id" id="bank-account" required>
-                <?php foreach ($bankAccounts as $a): ?>
-                    <?php $expired = $a['valid_until'] && strtotime($a['valid_until']) < time() ?>
-                    <option value="<?= $a['id'] ?>"
-                            data-plan="<?= esc($a['default_plan_id'] ?? '', 'attr') ?>"
-                            data-account="<?= esc($a['default_account_id'] ?? '', 'attr') ?>"
-                            data-holding="<?= esc($a['default_holding_account_id'] ?? '', 'attr') ?>"
-                            data-flag-red="<?= empty($a['default_flag_red']) ? '0' : '1' ?>"
-                            data-date-from="<?= esc($a['date_from'], 'attr') ?>"
-                            <?= (string) $a['id'] === $bankAccount ? 'selected' : '' ?>
-                            <?= $expired ? 'disabled' : '' ?>><?= esc(\App\Models\BankAccountModel::label($a)) ?><?= $expired ? ' (consenso scaduto)' : '' ?></option>
-                <?php endforeach ?>
-            </select>
-            <small><a href="<?= site_url('banks') ?>">Gestisci i conti collegati</a></small>
-        </label>
+        <label for="bank-account">Conto bancario</label>
+        <select name="bank_account_id" id="bank-account" required>
+            <?php foreach ($bankAccounts as $a): ?>
+                <?php $expired = $a['valid_until'] && strtotime($a['valid_until']) < time() ?>
+                <option value="<?= $a['id'] ?>"
+                        data-plan="<?= esc($a['default_plan_id'] ?? '', 'attr') ?>"
+                        data-account="<?= esc($a['default_account_id'] ?? '', 'attr') ?>"
+                        data-holding="<?= esc($a['default_holding_account_id'] ?? '', 'attr') ?>"
+                        data-flag-red="<?= empty($a['default_flag_red']) ? '0' : '1' ?>"
+                        data-date-from="<?= esc($a['date_from'], 'attr') ?>"
+                        <?= (string) $a['id'] === $bankAccount ? 'selected' : '' ?>
+                        <?= $expired ? 'disabled' : '' ?>><?= esc(\App\Models\BankAccountModel::label($a)) ?><?= $expired ? ' (consenso scaduto)' : '' ?></option>
+            <?php endforeach ?>
+        </select>
+        <small><a href="<?= site_url('banks') ?>">Gestisci i conti collegati</a></small>
         <div class="grid">
             <label>Dal
-                <input type="date" name="date_from" id="date-from" value="<?= esc($dateFrom, 'attr') ?>" required>
+                <input type="date" name="date_from" id="date-from" value="<?= esc($dateFrom, 'attr') ?>" required aria-describedby="date-from-help">
             </label>
             <label>Al <small class="muted">(facoltativo)</small>
                 <input type="date" name="date_to" value="<?= esc($dateTo, 'attr') ?>">
             </label>
         </div>
-        <small class="muted">La banca concede di norma gli ultimi 90 giorni (per le carte la data proposta è più vicina: alcune banche ne concedono meno). Sono importati solo i movimenti contabilizzati.</small>
+        <small class="muted" id="date-from-help">La banca concede di norma gli ultimi 90 giorni (per le carte la data proposta è più vicina: alcune banche ne concedono meno). Sono importati solo i movimenti contabilizzati.</small>
     </div>
     <?php endif ?>
 
     <div class="grid">
-        <label>Plan (budget) YNAB
-            <select name="plan_id" id="plan" required>
+        <div>
+            <label for="plan">Plan (budget) YNAB</label>
+            <select name="plan_id" id="plan" required aria-describedby="plan-error">
                 <option value="">—</option>
                 <?php foreach ($plans as $plan): ?>
                     <option value="<?= esc($plan['id'], 'attr') ?>" <?= set_select('plan_id', $plan['id']) ?>><?= esc($plan['name']) ?></option>
                 <?php endforeach ?>
             </select>
-            <a href="#" data-refresh-accounts data-plan="plan" data-accounts="account,holding"><small>↻ Aggiorna conti da YNAB</small></a>
-        </label>
-        <label>Account YNAB
+            <button type="button" class="link" data-refresh-accounts data-plan="plan" data-accounts="account,holding">↻ Aggiorna conti da YNAB</button>
+            <small id="plan-error" class="field-error" role="status"></small>
+        </div>
+        <div>
+            <label for="account">Account YNAB</label>
             <select name="account_id" id="account" required data-selected="<?= esc(old('account_id') ?? '', 'attr') ?>">
                 <option value="">—</option>
             </select>
-        </label>
+        </div>
     </div>
 
-    <label>Account di appoggio <small class="muted">(facoltativo, es. Splitwise)</small>
-        <select name="holding_account_id" id="holding" data-selected="<?= esc(old('holding_account_id') ?? '', 'attr') ?>">
-            <option value="">—</option>
-        </select>
-        <small>I movimenti con flag rosso in questo account che corrispondono a righe importate vengono proposti per lo spostamento sull'account YNAB scelto sopra, invece di crearne di nuovi.</small>
-    </label>
+    <label for="holding">Account di appoggio <small class="muted">(facoltativo, es. Splitwise)</small></label>
+    <select name="holding_account_id" id="holding" aria-describedby="holding-help" data-selected="<?= esc(old('holding_account_id') ?? '', 'attr') ?>">
+        <option value="">—</option>
+    </select>
+    <small id="holding-help">I movimenti con flag rosso in questo account che corrispondono a righe importate vengono proposti per lo spostamento sull'account YNAB scelto sopra, invece di crearne di nuovi.</small>
 
     <label>
         <input type="checkbox" name="flag_red" value="1" id="flag-red" aria-describedby="flag-red-help" <?= old('flag_red') === '1' ? 'checked' : '' ?>>

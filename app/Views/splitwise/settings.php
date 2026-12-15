@@ -12,15 +12,15 @@ $selected = array_map('intval', (array) (old('group_ids') ?? $settings['group_id
 
 <form method="post" action="<?= site_url('splitwise/settings') ?>">
     <?= csrf_field() ?>
-    <label>Plan (budget) YNAB
-        <select name="plan_id" id="plan" required>
-            <option value="">—</option>
-            <?php foreach ($plans as $plan): ?>
-                <option value="<?= esc($plan['id'], 'attr') ?>" <?= $old('plan_id') === $plan['id'] ? 'selected' : '' ?>><?= esc($plan['name']) ?></option>
-            <?php endforeach ?>
-        </select>
-        <a href="#" data-refresh-accounts data-plan="plan" data-accounts="src,sw"><small>↻ Aggiorna conti da YNAB</small></a>
-    </label>
+    <label for="plan">Plan (budget) YNAB</label>
+    <select name="plan_id" id="plan" required aria-describedby="plan-error">
+        <option value="">—</option>
+        <?php foreach ($plans as $plan): ?>
+            <option value="<?= esc($plan['id'], 'attr') ?>" <?= $old('plan_id') === $plan['id'] ? 'selected' : '' ?>><?= esc($plan['name']) ?></option>
+        <?php endforeach ?>
+    </select>
+    <button type="button" class="link" data-refresh-accounts data-plan="plan" data-accounts="src,sw">↻ Aggiorna conti da YNAB</button>
+    <small id="plan-error" class="field-error" role="status"></small>
     <div class="grid">
         <label>Conto sorgente <small class="muted">(da cui pago)</small>
             <select name="src_account_id" id="src" required data-selected="<?= esc($old('src_account_id'), 'attr') ?>">

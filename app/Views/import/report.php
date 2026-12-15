@@ -81,10 +81,10 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== [] || $toClear
         <tbody>
         <?php foreach ($toMove as $mv): $r = $mv['row']; $t = $mv['ynab']; ?>
             <tr>
-                <td><?php if (! $committed): ?><input type="checkbox" name="move[]" value="<?= $r['index'] ?>" checked class="move-cb"><?php endif ?></td>
-                <td class="date"><?= row_dates($r) ?></td>
+                <td><?php if (! $committed): ?><input type="checkbox" name="move[]" value="<?= $r['index'] ?>" checked class="move-cb" aria-labelledby="move-<?= $r['index'] ?>-date move-<?= $r['index'] ?>-desc"><?php endif ?></td>
+                <td class="date" id="move-<?= $r['index'] ?>-date"><?= row_dates($r) ?></td>
                 <td class="date"><?= date_it($t['date']) ?><?php if ($mv['date_diff']): ?> <span class="muted">(<?= $mv['date_diff'] ?> gg)</span><?php endif ?></td>
-                <td><?= esc(trim($r['payee'] . ' ' . $r['memo'])) ?></td>
+                <td id="move-<?= $r['index'] ?>-desc"><?= esc(trim($r['payee'] . ' ' . $r['memo'])) ?></td>
                 <td><?= esc($t['payee_name'] ?? '') ?></td>
                 <td class="muted"><?= esc($t['memo'] ?? '') ?></td>
                 <?= view('partials/amount', ['amount' => $r['amount_milli']]) ?>
@@ -111,14 +111,14 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== [] || $toClear
             <tr>
                 <td>
                     <?php if (! $committed && $m['insertable']): ?>
-                        <input type="checkbox" name="rows[]" value="<?= $r['index'] ?>" checked class="row-cb">
+                        <input type="checkbox" name="rows[]" value="<?= $r['index'] ?>" checked class="row-cb" aria-labelledby="row-<?= $r['index'] ?>-date row-<?= $r['index'] ?>-payee row-<?= $r['index'] ?>-memo">
                     <?php elseif (! $m['insertable']): ?>
                         <span title="<?= esc($m['reason'] ?? '', 'attr') ?>">⛔</span>
                     <?php endif ?>
                 </td>
-                <td class="date"><?= row_dates($r) ?></td>
-                <td><?= esc($r['payee']) ?></td>
-                <td class="muted"><?= esc($r['memo']) ?><?php if ($m['reason']): ?><br><em><?= esc($m['reason']) ?></em><?php endif ?></td>
+                <td class="date" id="row-<?= $r['index'] ?>-date"><?= row_dates($r) ?></td>
+                <td id="row-<?= $r['index'] ?>-payee"><?= esc($r['payee']) ?></td>
+                <td class="muted" id="row-<?= $r['index'] ?>-memo"><?= esc($r['memo']) ?><?php if ($m['reason']): ?><br><em><?= esc($m['reason']) ?></em><?php endif ?></td>
                 <?= view('partials/amount', ['amount' => $r['amount_milli']]) ?>
                 <td class="muted"><?= $r['line'] ?></td>
             </tr>
@@ -170,10 +170,10 @@ $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== [] || $toClear
         <tbody>
         <?php foreach ($result['matched'] as $mt): $r = $mt['row']; $t = $mt['ynab']; ?>
             <tr>
-                <td><?php if (! $committed && $needsConfirm($t)): ?><input type="checkbox" form="commit-form" name="clear[]" value="<?= $r['index'] ?>" checked class="clear-cb" aria-label="Marca cleared e approva"><?php endif ?></td>
-                <td class="date"><?= row_dates($r, 'Data op.') ?></td>
+                <td><?php if (! $committed && $needsConfirm($t)): ?><input type="checkbox" form="commit-form" name="clear[]" value="<?= $r['index'] ?>" checked class="clear-cb" aria-labelledby="clear-<?= $r['index'] ?>-date clear-<?= $r['index'] ?>-desc"><?php endif ?></td>
+                <td class="date" id="clear-<?= $r['index'] ?>-date"><?= row_dates($r, 'Data op.') ?></td>
                 <td class="date"><?= date_it($t['date']) ?><?php if ($mt['date_diff']): ?> <span class="muted">(<?= $mt['date_diff'] ?> gg)</span><?php endif ?></td>
-                <td><?= esc(trim($r['payee'] . ' ' . $r['memo'])) ?></td>
+                <td id="clear-<?= $r['index'] ?>-desc"><?= esc(trim($r['payee'] . ' ' . $r['memo'])) ?></td>
                 <td><?= esc($t['payee_name'] ?? '') ?></td>
                 <?= view('partials/amount', ['amount' => $r['amount_milli']]) ?>
                 <td class="muted"><?= esc($t['cleared'] ?? '') ?><?= ($t['approved'] ?? null) === false ? ', da approvare' : '' ?></td>

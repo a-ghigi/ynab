@@ -11,8 +11,11 @@ function refreshAccounts(planSelect, ...accountSelects) {
     return fillAccounts(true, planSelect, accountSelects);
 }
 
+// The error goes in the element with id "<plan select id>-error" (role="status"), under the plan.
 async function fillAccounts(fresh, planSelect, accountSelects) {
     accountSelects = accountSelects.filter(Boolean);
+    const status = document.getElementById(planSelect.id + '-error');
+    if (status) status.textContent = '';
     for (const s of accountSelects) s.innerHTML = '<option value="">—</option>';
     if (!planSelect.value) return;
     accountSelects.forEach(s => s.setAttribute('aria-busy', 'true'));
@@ -25,19 +28,28 @@ async function fillAccounts(fresh, planSelect, accountSelects) {
             if (s.dataset.selected) s.value = s.dataset.selected;
         }
     } catch (e) {
-        alert('Errore nel caricamento degli account YNAB: ' + e.message);
+        const message = 'Errore nel caricamento degli account YNAB: ' + e.message;
+        if (status) status.textContent = message; else console.error(message);
     } finally {
         accountSelects.forEach(s => s.removeAttribute('aria-busy'));
     }
 }
 
-// <a data-refresh-accounts data-plan="plan" data-accounts="account,holding">: reloads those selects from YNAB.
-document.addEventListener('click', e => {
-    const link = e.target.closest('[data-refresh-accounts]');
-    if (!link) return;
-    e.preventDefault();
-    const plan = document.getElementById(link.dataset.plan);
-    if (!plan.value) return;
-    refreshAccounts(plan, ...link.dataset.accounts.split(',').map(id => document.getElementById(id)));
+// <button type="button" data-refresh-accounts data-plan="plan" data-accounts="account,holding">:
+// reloads those selects from YNAB.
+document.addEventListener('click', async e => {
+    const button = e.target.closest('[data-refresh-accounts]');
+    if (!button || button.getAttribute('aria-busy') === 'true') return;
+    const plan = document.getElementById(button.dataset.plan);
+    if (!plan.value) {
+        plan.focus();
+        return;
+    }
+    button.setAttribute('aria-busy', 'true');
+    try {
+        await refreshAccounts(plan, ...button.dataset.accounts.split(',').map(id => document.getElementById(id)));
+    } finally {
+        button.removeAttribute('aria-busy');
+    }
 });
 </script>

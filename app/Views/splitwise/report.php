@@ -80,14 +80,14 @@ $account = static fn (?string $id): string => esc($accounts[$id] ?? (string) $id
             <tr>
                 <td>
                     <?php if (! $committed && $e['insertable']): ?>
-                        <input type="checkbox" name="expenses[]" value="<?= $e['expense_id'] ?>" checked class="exp-cb">
+                        <input type="checkbox" name="expenses[]" value="<?= $e['expense_id'] ?>" checked class="exp-cb" aria-labelledby="exp-<?= $e['expense_id'] ?>-date exp-<?= $e['expense_id'] ?>-desc">
                     <?php elseif (! $e['insertable']): ?>
                         <span title="<?= esc($e['reason'] ?? '', 'attr') ?>">⛔</span>
                     <?php endif ?>
                 </td>
-                <td class="date"><?= date_it($e['date']) ?></td>
+                <td class="date" id="exp-<?= $e['expense_id'] ?>-date"><?= date_it($e['date']) ?></td>
                 <td>
-                    <?= esc($e['description']) ?> <span class="badge"><?= esc($kinds[$e['kind']] ?? $e['kind']) ?></span>
+                    <span id="exp-<?= $e['expense_id'] ?>-desc"><?= esc($e['description']) ?></span> <span class="badge"><?= esc($kinds[$e['kind']] ?? $e['kind']) ?></span>
                     <br><span class="muted"><?= esc($e['group']) ?> · <?= esc($e['memo']) ?></span>
                     <?php if ($e['reason']): ?><br><em><?= esc($e['reason']) ?></em><?php endif ?>
                 </td>

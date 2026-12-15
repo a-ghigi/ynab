@@ -71,7 +71,7 @@
         <form method="post" action="<?= site_url('banks/code') ?>">
             <?= csrf_field() ?>
             <fieldset role="group">
-                <input type="text" name="code" placeholder="https://…?state=…&amp;code=…" required aria-label="Codice di autorizzazione">
+                <input type="text" name="code" placeholder="https://…?state=…&amp;code=…" required aria-label="Codice di autorizzazione" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false">
                 <button type="submit" class="secondary">Conferma</button>
             </fieldset>
         </form>
