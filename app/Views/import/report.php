@@ -12,7 +12,8 @@ $holding   = $run['holding_account_name'] ?? null;
 $needsConfirm = static fn (array $tx): bool => \App\Libraries\Import\ReconcileService::statusChanges($tx) !== [];
 $toClear   = array_filter($result['matched'], static fn ($mt) => $needsConfirm($mt['ynab']));
 $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== [] || $toClear !== []);
-$cleared   = array_sum(array_map(static fn ($c) => (int) ($c['cleared'] ?? 0), $commits));
+// marked by the last commit: the earlier ones are listed with their own counts above
+$cleared   = (int) (end($commits)['cleared'] ?? 0);
 ?>
 <?= $this->extend('layout') ?>
 <?= $this->section('content') ?>
