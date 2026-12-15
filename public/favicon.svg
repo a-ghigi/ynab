@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Y-arrow: the Y of YNAB that ends in a downward (import) arrow, navy left, green right -->
+  <style>
+    .l { fill: #1b365d; } .r { fill: #12b886; }
+    /* dark browser tabs: a lighter blue, navy would vanish */
+    @media (prefers-color-scheme: dark) { .l { fill: #5b8def; } }
+  </style>
+  <polygon class="l" points="4,6 18,6 32,28 32,61 12,41 25,41 25,38.5"/>
+  <polygon class="r" points="60,6 46,6 32,28 32,61 52,41 39,41 39,38.5"/>
+</svg>
