@@ -106,20 +106,50 @@
         nav form.logout button { all: unset; cursor: pointer; color: var(--pico-primary); padding: var(--pico-nav-link-spacing-vertical) var(--pico-nav-link-spacing-horizontal); margin: calc(var(--pico-nav-link-spacing-vertical) * -1) calc(var(--pico-nav-link-spacing-horizontal) * -1); border-radius: var(--pico-border-radius); }
         nav form.logout button:hover { text-decoration: underline; }
         nav form.logout button:focus-visible { outline: 2px solid var(--pico-primary-focus); outline-offset: 2px; }
+        /* Menu: inline when the links fit in the row (.is-wide, set by the script at the bottom),
+           otherwise a popover opened by the ⋮ button. Without script it stays a popover. */
+        .site-header nav > * { flex-shrink: 0; }
+        .site-header nav li { white-space: nowrap; }
+        .site-header.is-measuring * { transition: none !important; }
+        .menu-button { all: unset; box-sizing: border-box; display: inline-grid; place-items: center; inline-size: 2.75rem; block-size: 2.75rem;
+            border-radius: var(--pico-border-radius); color: var(--pico-primary); cursor: pointer; anchor-name: --menu-button; }
+        .menu-button:hover { background: var(--pico-secondary-background); color: var(--pico-primary-inverse); }
+        .menu-button:focus-visible { outline: 2px solid var(--pico-primary-focus); outline-offset: 2px; }
+        .site-header.is-wide .menu-button { display: none; }
+        /* Pico's "nav ul { display: flex }" would beat the browser's hiding of a closed popover */
+        .site-menu[popover]:not(:is(:popover-open, .\:popover-open)) { display: none; }
+        .site-menu[popover] {
+            position: fixed; inset: auto;
+            inset-block-start: 4.5rem;                          /* without anchor positioning: about the header height */
+            inset-block-start: anchor(--menu-button bottom);
+            inset-inline-end: 1rem;
+            inline-size: min(80dvw, 16rem); max-block-size: calc(100dvh - 6rem); overflow: auto;
+            margin: .25rem 0 0; padding: .4rem 0;
+            border: 1px solid var(--pico-muted-border-color); border-radius: var(--pico-border-radius);
+            background: var(--pico-background-color); color: var(--pico-color); box-shadow: var(--pico-card-box-shadow);
+        }
+        .site-menu[popover]:is(:popover-open, .\:popover-open) { display: flex; flex-direction: column; align-items: stretch; }
+        .site-menu[popover] li { padding: 0; }
+        .site-menu[popover] a, .site-menu[popover] form.logout button { display: block; margin: 0; padding: .65rem 1.1rem; border-radius: 0; }
+        .site-menu[popover] a:hover, .site-menu[popover] form.logout button:hover { background: var(--pico-secondary-background); color: var(--pico-primary-inverse); text-decoration: none; }
+        /* current page: underline, not colour alone */
+        .site-menu a[aria-current=page] { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .35em; }
+        .site-menu[popover] a[aria-current=page] { font-weight: 600; }
     </style>
 </head>
 <body>
-<header class="container">
-    <nav>
+<header class="container site-header">
+    <nav aria-label="Principale">
         <ul><li><strong class="brand"><img src="<?= base_url('favicon.svg') ?>" alt="" width="24" height="24">YNAB Import</strong></li></ul>
         <?php if (service('auth')->user() !== null): ?>
-        <ul>
-            <li><a href="<?= site_url('splitwise') ?>">Splitwise</a></li>
-            <li><a href="<?= site_url('banks') ?>">Banche</a></li>
-            <li><a href="<?= site_url('import') ?>">Importa</a></li>
-            <li><a href="<?= site_url('profiles') ?>">Profili</a></li>
-            <li><a href="<?= site_url('runs') ?>">Storico</a></li>
-            <li><a href="<?= site_url('account') ?>">Account</a></li>
+        <?php $section = explode('/', uri_string())[0] ?>
+        <button type="button" class="menu-button" popovertarget="site-menu" aria-controls="site-menu" aria-label="Menu">
+            <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+        </button>
+        <ul id="site-menu" class="site-menu" popover="auto">
+            <?php foreach (['splitwise' => 'Splitwise', 'banks' => 'Banche', 'import' => 'Importa', 'profiles' => 'Profili', 'runs' => 'Storico', 'account' => 'Account'] as $path => $label): ?>
+                <li><a href="<?= site_url($path) ?>"<?= $section === $path ? ' aria-current="page"' : '' ?>><?= $label ?></a></li>
+            <?php endforeach ?>
             <li>
                 <form method="post" action="<?= site_url('logout') ?>" class="logout">
                     <?= csrf_field() ?>
@@ -157,6 +187,44 @@
 </dialog>
 
 <script>
+// Menu: inline if the links fit in the header row, otherwise the popover behind the ⋮ button.
+// Measured, not a fixed breakpoint, so more links or larger text move the switch point.
+(() => {
+    const header = document.querySelector('.site-header');
+    const nav = header?.querySelector('nav');
+    const menu = document.getElementById('site-menu');
+    if (!menu) return;
+    if (!Object.hasOwn(HTMLElement.prototype, 'popover')) {
+        // browsers without popovers: always inline, wrapping onto more lines if needed
+        menu.removeAttribute('popover');
+        header.classList.add('is-wide');
+        nav.style.flexWrap = 'wrap';
+        return;
+    }
+    let lastWidth = 0;
+    const update = () => {
+        const width = nav.clientWidth;
+        const wide = header.classList.contains('is-wide');
+        // collapsed: measure again only when there is more room, so the layout does not thrash
+        if (!wide && width <= lastWidth) { lastWidth = width; return; }
+        lastWidth = width;
+        const wasOpen = menu.matches(':popover-open');
+        header.classList.add('is-measuring', 'is-wide');
+        menu.removeAttribute('popover');
+        // Pico pulls the last list out by a negative margin: that much overflow still fits
+        // (+1: scrollWidth is rounded to whole pixels)
+        const slack = Math.max(0, -parseFloat(getComputedStyle(menu).marginInlineEnd) || 0) + 1;
+        if (nav.scrollWidth - slack > nav.clientWidth) {
+            header.classList.remove('is-wide');
+            menu.setAttribute('popover', 'auto');
+            if (wasOpen) menu.showPopover();
+        }
+        requestAnimationFrame(() => header.classList.remove('is-measuring'));
+    };
+    new ResizeObserver(update).observe(nav);
+    update();
+})();
+
 // POST forms: <form data-confirm="Question?"> asks in a dialog before sending, and a form
 // already sent is not sent again (double click, Enter pressed twice) while the next page loads.
 (() => {
