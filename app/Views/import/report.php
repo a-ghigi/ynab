@@ -14,6 +14,9 @@ $toClear   = array_filter($result['matched'], static fn ($mt) => $needsConfirm($
 $canCommit = ! $committed && ($insertableCount > 0 || $toMove !== [] || $toClear !== []);
 // marked by the last commit: the earlier ones are listed with their own counts above
 $cleared   = (int) (end($commits)['cleared'] ?? 0);
+// reconciled transactions are already settled against an earlier statement: hidden until asked for
+$isReconciled   = static fn (array $tx): bool => ($tx['cleared'] ?? null) === 'reconciled';
+$reconciledOnly = count(array_filter($result['ynab_only'], $isReconciled));
 ?>
 <?= $this->extend('layout') ?>
 <?= $this->section('content') ?>
@@ -136,17 +139,25 @@ $cleared   = (int) (end($commits)['cleared'] ?? 0);
     <?php endif ?>
 </form>
 
-<section class="group">
-<h3>⚠️ Solo su YNAB (<?= $summary['ynab_only'] ?>)</h3>
+<section class="group hide-reconciled" id="ynab-only">
+<div class="group-head">
+    <h3>⚠️ Solo su YNAB (<?= $summary['ynab_only'] ?>)</h3>
+    <?php if ($reconciledOnly > 0): ?>
+        <button type="button" class="link toggle-reconciled" style="margin:0" aria-controls="ynab-only" aria-expanded="false"
+            data-show="Mostra <?= esc(plural($reconciledOnly, 'riconciliata', 'riconciliate'), 'attr') ?>"
+            data-hide="Nascondi <?= esc(plural($reconciledOnly, 'riconciliata', 'riconciliate'), 'attr') ?>">Mostra <?= esc(plural($reconciledOnly, 'riconciliata', 'riconciliate')) ?></button>
+    <?php endif ?>
+</div>
 <p class="muted">Transazioni YNAB dello stesso account con data nel periodo del file ma senza corrispondenza nel file.</p>
 <?php if ($result['ynab_only'] === []): ?>
     <p>Nessuna.</p>
 <?php else: ?>
+    <?php if ($reconciledOnly === count($result['ynab_only'])): ?><p class="only-reconciled">Nessuna, a parte le riconciliate.</p><?php endif ?>
     <div class="table-wrap"><table class="striped">
         <thead><tr><th>Data</th><th>Beneficiario</th><th>Note</th><th class="num">Importo</th><th>Stato</th></tr></thead>
         <tbody>
         <?php foreach ($result['ynab_only'] as $t): ?>
-            <tr>
+            <tr<?= $isReconciled($t) ? ' class="reconciled"' : '' ?>>
                 <td class="date"><?= date_it($t['date']) ?></td>
                 <td><?= esc($t['payee_name'] ?? '') ?><?php if ($t['is_transfer']): ?> <span class="badge">trasferimento</span><?php endif ?></td>
                 <td class="muted"><?= esc($t['memo'] ?? '') ?></td>
@@ -197,5 +208,10 @@ $cleared   = (int) (end($commits)['cleared'] ?? 0);
 <script>
 document.querySelectorAll('.check-all').forEach(all => all.addEventListener('change', () =>
     document.querySelectorAll('.' + all.dataset.target).forEach(cb => cb.checked = all.checked)));
+document.querySelectorAll('.toggle-reconciled').forEach(btn => btn.addEventListener('click', () => {
+    const hidden = document.getElementById(btn.getAttribute('aria-controls')).classList.toggle('hide-reconciled');
+    btn.setAttribute('aria-expanded', String(! hidden));
+    btn.textContent = hidden ? btn.dataset.show : btn.dataset.hide;
+}));
 </script>
 <?= $this->endSection() ?>

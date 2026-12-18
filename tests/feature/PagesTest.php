@@ -97,11 +97,11 @@ final class PagesTest extends CIUnitTestCase
                     ['row' => ['check_date' => '2026-11-07'] + $row(1, '2026-11-05', 1250000, 'BONIFICO <script>'), 'insertable' => true, 'reason' => null],
                     ['row' => $row(2, '2026-12-05', -100, 'FUTURO'), 'insertable' => false, 'reason' => 'Data futura'],
                 ],
-                'ynab_only' => [$tx('t2', '2026-11-15', -9990)],
+                'ynab_only' => [$tx('t2', '2026-11-15', -9990), ['cleared' => 'reconciled'] + $tx('t5', '2026-11-10', -1500)],
                 'warnings'  => ['Riga 9 ignorata: data mancante'],
                 'refreshed_at' => '2026-11-29 18:30:00',
                 'commits'   => [['created' => 1, 'transaction_ids' => ['c1'], 'duplicate_import_ids' => [], 'skipped' => [], 'moved' => 0, 'moved_ids' => [], 'move_failed_ids' => [], 'committed_at' => '2026-11-28 09:00:00']],
-                'summary'   => ['rows' => 6, 'matched' => 3, 'to_move' => 1, 'missing' => 2, 'ynab_only' => 1],
+                'summary'   => ['rows' => 6, 'matched' => 3, 'to_move' => 1, 'missing' => 2, 'ynab_only' => 2],
             ],
         ];
     }
@@ -298,6 +298,16 @@ final class PagesTest extends CIUnitTestCase
         $r->assertSee('name="clear[]" value="5"');
         $r->assertSee('form="commit-form" name="clear[]" value="4"');
         $r->assertDontSee('name="clear[]" value="0"');
+    }
+
+    public function testReportHidesReconciledYnabOnlyRows(): void
+    {
+        $r = $this->get('import/9');
+        $r->assertSee('<section class="group hide-reconciled" id="ynab-only">');
+        $r->assertSee('<tr class="reconciled">');
+        $r->assertSee('Mostra 1 riconciliata</button>');
+        $r->assertSee('Payee t5');
+        $r->assertDontSee('Nessuna, a parte le riconciliate.');   // t2 is not reconciled
     }
 
     public function testReportLinksBackToSource(): void

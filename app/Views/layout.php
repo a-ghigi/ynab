@@ -87,6 +87,11 @@
         .row-actions button, [role=button].small { width: auto; margin: 0; padding: .15em .55em; font-size: .85em; }
         .group-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; margin-bottom: var(--pico-typography-spacing-vertical); }
         .group-head > h3 { margin: 0; }
+        /* "Solo su YNAB": reconciled rows hidden until the toggle shows them */
+        .hide-reconciled tr.reconciled { display: none; }
+        .only-reconciled { display: none; }
+        .hide-reconciled .only-reconciled { display: block; }
+        .hide-reconciled:has(.only-reconciled) .table-wrap { display: none; }
         /* a button that looks like a small link (actions next to a field) */
         button.link { all: unset; display: block; width: fit-content; margin: calc(var(--pico-spacing) * -.75) 0 var(--pico-spacing); cursor: pointer; color: var(--pico-primary); font-size: .875em; }
         button.link:hover { text-decoration: underline; }
