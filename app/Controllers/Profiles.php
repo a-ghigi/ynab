@@ -95,7 +95,7 @@ class Profiles extends BaseController
         $profile = $this->findOr404($id);
         $maxKb   = config(Ynab::class)->maxUploadKb;
 
-        if (! $this->validate(['file' => "uploaded[file]|max_size[file,{$maxKb}]|ext_in[file,csv,txt,xlsx]"])) {
+        if (! $this->validate(['file' => "uploaded[file]|max_size[file,{$maxKb}]|statement_file[file]"])) {
             return redirect()->to("profiles/{$id}/edit")->with('errors', $this->validator->getErrors());
         }
 

@@ -77,7 +77,7 @@ class Import extends BaseController
             'account_id' => 'required|max_length[36]',
             'holding_account_id' => 'permit_empty|max_length[36]',
             'tolerance'  => 'required|is_natural|less_than_equal_to[30]',
-            'file'       => "uploaded[file]|max_size[file,{$maxKb}]|ext_in[file,csv,txt,xlsx]",
+            'file'       => "uploaded[file]|max_size[file,{$maxKb}]|statement_file[file]",
         ];
         if (! $this->validate($rules)) {
             return redirect()->back()->withInput()->with('errors', $this->validator->getErrors());

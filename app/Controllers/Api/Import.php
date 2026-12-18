@@ -36,7 +36,7 @@ class Import extends BaseApiController
             'account_id' => 'required|max_length[36]',
             'holding_account_id' => 'permit_empty|max_length[36]',
             'tolerance'  => 'permit_empty|is_natural|less_than_equal_to[30]',
-            'file'       => "uploaded[file]|max_size[file,{$maxKb}]|ext_in[file,csv,txt,xlsx]",
+            'file'       => "uploaded[file]|max_size[file,{$maxKb}]|statement_file[file]",
         ];
         if (! $this->validate($rules)) {
             return $this->failValidationErrors($this->validator->getErrors());
