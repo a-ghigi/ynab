@@ -315,7 +315,7 @@ class ReconcileService
      * @param list<int> $moveIndexes  rows whose matched holding-account transaction must be moved
      * @param list<int> $clearIndexes rows whose matched transaction must be marked cleared and approved
      * @param array<int|string, string> $amounts amount in the account's currency, by row index, of the rows in
-     *                                            another currency: positive decimal with a dot, the sign is the row's
+     *                                            another currency, as typed (see typedAmount): the sign is the row's
      */
     public function commit(int $runId, array $rowIndexes, array $moveIndexes = [], array $clearIndexes = [], array $amounts = []): array
     {
@@ -347,12 +347,12 @@ class ReconcileService
             $amount = null;
             if (! empty($row['currency'])) {
                 // checked before anything is sent: a missing amount must not leave a half-applied commit
-                $amount = EnableBankingMapper::toMilli((string) ($amounts[$row['index']] ?? ''));
-                if ($amount === null || $amount <= 0) {
+                $amount = self::typedAmount((string) ($amounts[$row['index']] ?? ''));
+                if ($amount === null) {
                     helper('money');
 
                     throw new InvalidArgumentException(sprintf(
-                        "Inserire l'importo in EUR di %s del %s (%s %s)",
+                        "Inserire l'importo in EUR di %s del %s (%s %s), con virgola o punto per i decimali (es. 62,94)",
                         $row['payee'] !== '' ? $row['payee'] : 'movimento',
                         date_it($row['date']),
                         milli(abs((int) $row['amount_milli'])),
@@ -521,6 +521,21 @@ class ReconcileService
         unset($tx);
 
         return $payload;
+    }
+
+    /**
+     * Amount typed by hand ("62,94", "62.94", "62") → milliunits; null if not a positive amount.
+     * Comma or dot is the decimal separator, at most two decimals: no thousands separator, so "1.234" is refused.
+     */
+    public static function typedAmount(string $value): ?int
+    {
+        $value = str_replace([' ', "\u{A0}"], '', trim($value));
+        if (! preg_match('/^\d+(?:[.,]\d{1,2})?$/', $value)) {
+            return null;
+        }
+        $milli = EnableBankingMapper::toMilli(str_replace(',', '.', $value));
+
+        return $milli !== null && $milli > 0 ? $milli : null;
     }
 
     /** @param ?int $amountMilli amount in the account's currency, given by hand for a row in another currency */

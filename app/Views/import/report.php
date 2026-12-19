@@ -129,7 +129,7 @@ $foreignMissing = count(array_filter($result['missing'], static fn ($m) => $fore
                 <td class="muted" id="row-<?= $r['index'] ?>-memo"><?= esc($r['memo']) ?><?php if ($m['reason']): ?><br><em><?= esc($m['reason']) ?></em><?php endif ?></td>
                 <?php if ($foreign($r) && ! $committed && $m['insertable']): ?>
                     <?= view('partials/amount', ['amount' => $r['amount_milli'], 'currency' => $r['currency'], 'extra' =>
-                        '<input type="number" name="amounts[' . $r['index'] . ']" step="0.01" min="0.01" inputmode="decimal" placeholder="EUR"'
+                        '<input type="text" name="amounts[' . $r['index'] . ']" inputmode="decimal" pattern="\\s*[0-9]+([.,][0-9]{1,2})?\\s*" title="Importo in EUR, con virgola o punto per i decimali (es. 62,94)" placeholder="EUR" autocomplete="off"'
                         . ' class="eur-amount" data-cb="row-' . $r['index'] . '-cb" aria-label="Importo in EUR di ' . esc($r['payee'], 'attr') . '" aria-describedby="foreign-help">'], ['saveData' => false]) ?>
                 <?php else: ?>
                     <?= view('partials/amount', ['amount' => $r['amount_milli'], 'currency' => $r['currency'] ?? null], ['saveData' => false]) ?>
@@ -140,7 +140,7 @@ $foreignMissing = count(array_filter($result['missing'], static fn ($m) => $fore
         </tbody>
     </table></div>
     <?php if (! $committed && $foreignMissing > 0): ?>
-        <p class="muted" id="foreign-help"><small>Per i movimenti in altra valuta la banca non fornisce il controvalore: scrivi l'importo in EUR addebitato (senza segno) e il movimento viene selezionato.</small></p>
+        <p class="muted" id="foreign-help"><small>Per i movimenti in altra valuta la banca non fornisce il controvalore: scrivi l'importo in EUR addebitato, senza segno, con virgola o punto per i decimali (es. 62,94) e il movimento viene selezionato.</small></p>
     <?php endif ?>
     <?php endif ?>
 </section>

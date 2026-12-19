@@ -263,6 +263,32 @@ final class ReconcileServiceTest extends CIUnitTestCase
         $this->assertSame(1, $this->service->commit(5, [4], [], [], [4 => '59.12'])['created']);
     }
 
+    public function testTypedAmountTakesCommaOrDotAsDecimalSeparator(): void
+    {
+        $this->assertSame(62940, ReconcileService::typedAmount('62,94'));
+        $this->assertSame(62940, ReconcileService::typedAmount('62.94'));
+        $this->assertSame(62900, ReconcileService::typedAmount(' 62,9 '));
+        $this->assertSame(62000, ReconcileService::typedAmount('62'));
+        $this->assertSame(1234500, ReconcileService::typedAmount('1234,5'));
+        $this->assertNull(ReconcileService::typedAmount('1.234,56'));  // no thousands separator
+        $this->assertNull(ReconcileService::typedAmount('1.234'));     // three decimals: ambiguous
+        $this->assertNull(ReconcileService::typedAmount('-62,94'));
+        $this->assertNull(ReconcileService::typedAmount('0,00'));
+        $this->assertNull(ReconcileService::typedAmount(''));
+        $this->assertNull(ReconcileService::typedAmount('62,94 EUR'));
+    }
+
+    public function testCommitReadsAnEurAmountTypedWithAComma(): void
+    {
+        $this->runs->method('find')->willReturn($this->storedRunWithForeignRow());
+        $this->runs->method('update')->willReturn(true);
+        $this->ynab->expects($this->once())->method('createTransactions')
+            ->with(self::PLAN, $this->callback(static fn (array $txs) => $txs[0]['amount'] === -62940))
+            ->willReturn(['transaction_ids' => ['x'], 'duplicate_import_ids' => []]);
+
+        $this->service->commit(5, [4], [], [], [4 => '62,94']);
+    }
+
     public function testCommitFlagsCreatedRowsWhenTheRunAsksIt(): void
     {
         $run                            = $this->storedRun();
