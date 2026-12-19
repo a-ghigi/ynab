@@ -14,7 +14,9 @@ class EnableBankingMapper
     }
 
     /**
-     * Only booked transactions in the configured currency become rows; rows are sorted by date.
+     * Only booked transactions become rows; rows are sorted by date.
+     * A transaction in another currency (e.g. PayPal paying in USD, without the amount charged in EUR) becomes a
+     * foreign row: amount in its currency, memo ending with it, the amount in the account's currency given by hand.
      *
      * @param list<array<string, mixed>> $transactions
      *
@@ -35,11 +37,12 @@ class EnableBankingMapper
             }
 
             $currency = (string) ($t['transaction_amount']['currency'] ?? '');
-            if ($currency !== $this->currency) {
-                $warnings[] = "Movimento {$n}: valuta {$currency} diversa da {$this->currency}, ignorato.";
+            if (! preg_match('/^[A-Z]{3}$/', $currency)) {
+                $warnings[] = "Movimento {$n}: valuta mancante o non valida, ignorato.";
 
                 continue;
             }
+            $foreign = $currency !== $this->currency ? $currency : null;
 
             $milli = self::toMilli((string) ($t['transaction_amount']['amount'] ?? ''));
             $date  = self::date($t['booking_date'] ?? null) ?? self::date($t['value_date'] ?? null) ?? self::date($t['transaction_date'] ?? null);
@@ -60,6 +63,10 @@ class EnableBankingMapper
                 $info = self::squash((string) ($t['note'] ?? $t['bank_transaction_code']['description'] ?? ''));
             }
 
+            if ($foreign !== null) {
+                $info = ltrim($info . ' · ' . number_format(abs($milli) / 1000, 2, ',', '.') . ' ' . $foreign, ' ·');
+            }
+
             $valueDate = self::date($t['value_date'] ?? null);
 
             $valid[] = [
@@ -69,6 +76,7 @@ class EnableBankingMapper
                 'payee' => $party !== '' ? $party : $info,
                 'memo'  => $party !== '' ? $info : '',
                 'check' => $valueDate !== null && $valueDate !== $date ? $valueDate : null,
+                'cur'   => $foreign,
             ];
         }
 
@@ -81,7 +89,7 @@ class EnableBankingMapper
 
         $rows = [];
         foreach ($valid as $index => $v) {
-            $rows[] = new StatementRow($index, $v['n'], $v['date'], $v['milli'], $v['payee'], $v['memo'], $v['check']);
+            $rows[] = new StatementRow($index, $v['n'], $v['date'], $v['milli'], $v['payee'], $v['memo'], $v['check'], $v['cur']);
         }
 
         return [$rows, $warnings];

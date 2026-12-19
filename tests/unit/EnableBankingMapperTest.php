@@ -75,12 +75,12 @@ final class EnableBankingMapperTest extends CIUnitTestCase
         $this->assertSame('ESSELUNGA', $rows[0]->payee);
     }
 
-    public function testSkipsPendingAndOtherCurrenciesAndSortsByDate(): void
+    public function testSkipsPendingAndSortsByDate(): void
     {
         [$rows, $warnings] = (new EnableBankingMapper())->toRows([
             self::tx(['booking_date' => '2026-11-12', 'value_date' => '2026-11-11']),
             self::tx(['status' => 'PDNG']),
-            self::tx(['transaction_amount' => ['currency' => 'USD']]),
+            self::tx(['transaction_amount' => ['currency' => '']]),
             self::tx(['booking_date' => '2026-11-01', 'value_date' => '2026-11-01']),
         ]);
 
@@ -91,8 +91,26 @@ final class EnableBankingMapperTest extends CIUnitTestCase
         $this->assertNull($rows[0]->checkDate);
         $this->assertSame('2026-11-11', $rows[1]->checkDate);
         $this->assertCount(2, $warnings);
-        $this->assertStringContainsString('USD', $warnings[0]);
+        $this->assertStringContainsString('valuta mancante', $warnings[0]);
         $this->assertStringContainsString('1 movimenti non ancora contabilizzati', $warnings[1]);
+    }
+
+    public function testOtherCurrencyBecomesAForeignRow(): void
+    {
+        // PayPal: a USD payment, without exchange rate nor the amount charged in EUR
+        [$rows, $warnings] = (new EnableBankingMapper())->toRows([
+            self::tx(['transaction_amount' => ['currency' => 'USD', 'amount' => '1064.42'], 'creditor' => ['name' => 'Axosoft, LLC'], 'remittance_information' => []]),
+            self::tx(),
+        ]);
+
+        $this->assertSame([], $warnings);
+        $this->assertTrue($rows[0]->isForeign());
+        $this->assertSame('USD', $rows[0]->currency);
+        $this->assertSame(-1064420, $rows[0]->amountMilli);
+        $this->assertSame('Axosoft, LLC', $rows[0]->payee);
+        $this->assertSame('1.064,42 USD', $rows[0]->memo);
+        $this->assertFalse($rows[1]->isForeign());
+        $this->assertSame('PAGAMENTO POS CARTA 1234', $rows[1]->memo);
     }
 
     public function testFallsBackToValueDate(): void

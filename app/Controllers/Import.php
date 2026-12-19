@@ -206,9 +206,11 @@ class Import extends BaseController
         $rows  = (array) ($this->request->getPost('rows') ?? []);
         $moves = (array) ($this->request->getPost('move') ?? []);
         $clears = (array) ($this->request->getPost('clear') ?? []);
+        // EUR amounts typed for the rows in another currency
+        $amounts = array_map('strval', array_filter((array) ($this->request->getPost('amounts') ?? []), 'is_scalar'));
 
         try {
-            $commit = service('reconcile')->commit($id, array_map('intval', $rows), array_map('intval', $moves), array_map('intval', $clears));
+            $commit = service('reconcile')->commit($id, array_map('intval', $rows), array_map('intval', $moves), array_map('intval', $clears), $amounts);
         } catch (InvalidArgumentException|DomainException|YnabException $e) {
             return redirect()->to('import/' . $id)->with('error', $e->getMessage());
         }

@@ -57,6 +57,36 @@ final class TransactionMatcherTest extends CIUnitTestCase
         $this->assertSame([], $r['ynab_only']); // 14/11 is outside the file range [10/11, 10/11]
     }
 
+    public function testForeignRowMatchesByImportIdOnly(): void
+    {
+        $usd       = new StatementRow(0, 1, '2026-11-10', -64420, 'Axosoft', '64,42 USD', null, 'USD');
+        $created   = new StatementRow(1, 2, '2026-11-11', -10000, 'Bitwarden', '10,00 USD', null, 'USD');
+        $created->importId = 'CI4:usd';
+
+        $r = $this->doMatch([$usd, $created], [
+            $this->tx('a', '2026-11-10', -64420),                          // same number, but in EUR
+            $this->tx('b', '2026-11-11', -9230, ['import_id' => 'CI4:usd']), // created with the amount typed in
+        ]);
+
+        $this->assertCount(1, $r['matched']);
+        $this->assertSame('b', $r['matched'][0]['ynab']['id']);
+        $this->assertSame('import_id', $r['matched'][0]['method']);
+        $this->assertSame('USD', $r['missing'][0]['row']['currency']);
+        $this->assertTrue($r['missing'][0]['insertable']);
+        $this->assertSame('a', $r['ynab_only'][0]['id']);
+    }
+
+    public function testImportIdsOfAccountCurrencyRowsDoNotChange(): void
+    {
+        $eur = new StatementRow(0, 1, '2026-11-10', -1200, 'Bar', 'caffè');
+        $usd = new StatementRow(1, 2, '2026-11-10', -1200, 'Bar', 'caffè', null, 'USD');
+        StatementRow::assignImportIds([$eur, $usd], 'acc');
+
+        $this->assertSame('CI4:' . substr(sha1('acc|2026-11-10|-1200|bar|caffè|1'), 0, 32), $eur->importId);
+        $this->assertNotSame($eur->importId, $usd->importId);
+        $this->assertSame('USD', StatementRow::fromArray($usd->toArray())->currency);
+    }
+
     public function testDifferentAmountIsNotMatched(): void
     {
         $r = $this->doMatch([$this->row(0, '2026-11-10', -5000)], [$this->tx('a', '2026-11-10', -5001)]);

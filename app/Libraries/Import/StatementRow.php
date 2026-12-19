@@ -17,7 +17,14 @@ final class StatementRow
         public readonly string $payee,
         public readonly string $memo,
         public readonly ?string $checkDate = null, // Y-m-d, optional second date (e.g. operation date)
+        public readonly ?string $currency = null,  // set only when not the account's currency: amountMilli is then in it
     ) {
+    }
+
+    /** Amount in another currency: its value in the account's currency is unknown until given by hand. */
+    public function isForeign(): bool
+    {
+        return $this->currency !== null;
     }
 
     /** Date used for the statement period ("solo su YNAB" range). */
@@ -48,12 +55,13 @@ final class StatementRow
             'memo'         => $this->memo,
             'import_id'    => $this->importId,
             'check_date'   => $this->checkDate,
+            'currency'     => $this->currency,
         ];
     }
 
     public static function fromArray(array $a): self
     {
-        $row           = new self((int) $a['index'], (int) $a['line'], $a['date'], (int) $a['amount_milli'], $a['payee'], $a['memo'], $a['check_date'] ?? null);
+        $row           = new self((int) $a['index'], (int) $a['line'], $a['date'], (int) $a['amount_milli'], $a['payee'], $a['memo'], $a['check_date'] ?? null, $a['currency'] ?? null);
         $row->importId = $a['import_id'] ?? null;
 
         return $row;
@@ -69,7 +77,8 @@ final class StatementRow
     {
         $seen = [];
         foreach ($rows as $row) {
-            $key        = implode('|', [$row->date, $row->amountMilli, mb_strtolower($row->payee), mb_strtolower($row->memo)]);
+            // the currency only when foreign: the ids of the other rows stay as they were
+            $key        = implode('|', [$row->date, $row->amountMilli, mb_strtolower($row->payee), mb_strtolower($row->memo), ...($row->isForeign() ? [$row->currency] : [])]);
             $seen[$key] = ($seen[$key] ?? 0) + 1;
 
             $row->importId = 'CI4:' . substr(sha1($accountId . '|' . $key . '|' . $seen[$key]), 0, 32);

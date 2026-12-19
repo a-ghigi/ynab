@@ -13,6 +13,7 @@ use App\Models\ImportRunModel;
 use CodeIgniter\Test\CIUnitTestCase;
 use Config\Ynab;
 use DomainException;
+use InvalidArgumentException;
 use PHPUnit\Framework\MockObject\MockObject;
 
 /**
@@ -220,6 +221,46 @@ final class ReconcileServiceTest extends CIUnitTestCase
             ->willReturn(['transaction_ids' => ['x'], 'duplicate_import_ids' => []]);
 
         $this->assertSame(1, $this->service->commit(5, [2])['created']);
+    }
+
+    private function storedRunWithForeignRow(): array
+    {
+        $run = $this->storedRun();
+        $run['result_json']['missing'][] = [
+            'row' => [
+                'index' => 4, 'line' => 6, 'date' => '2026-11-07', 'amount_milli' => -64420, 'currency' => 'USD',
+                'payee' => 'Axosoft, LLC', 'memo' => '64,42 USD', 'import_id' => 'CI4:usd', 'check_date' => null,
+            ],
+            'insertable' => true,
+            'reason'     => null,
+        ];
+
+        return $run;
+    }
+
+    public function testCommitRejectsAForeignRowWithoutItsEurAmount(): void
+    {
+        $this->runs->method('find')->willReturn($this->storedRunWithForeignRow());
+        $this->runs->expects($this->never())->method('update');
+        $this->ynab->expects($this->never())->method('createTransactions');
+        $this->ynab->expects($this->never())->method('updateTransactions');
+
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage("Inserire l'importo in EUR di Axosoft, LLC del 07/11/2026 (64,42 USD)");
+
+        $this->service->commit(5, [2, 4], [], [], ['4' => '']);
+    }
+
+    public function testCommitCreatesAForeignRowWithTheEurAmountTypedIn(): void
+    {
+        $this->runs->method('find')->willReturn($this->storedRunWithForeignRow());
+        $this->runs->method('update')->willReturn(true);
+        $this->ynab->expects($this->once())->method('createTransactions')
+            ->with(self::PLAN, $this->callback(static fn (array $txs) => count($txs) === 1
+                && $txs[0]['amount'] === -59120 && $txs[0]['import_id'] === 'CI4:usd' && $txs[0]['memo'] === '64,42 USD'))
+            ->willReturn(['transaction_ids' => ['x'], 'duplicate_import_ids' => []]);
+
+        $this->assertSame(1, $this->service->commit(5, [4], [], [], [4 => '59.12'])['created']);
     }
 
     public function testCommitFlagsCreatedRowsWhenTheRunAsksIt(): void

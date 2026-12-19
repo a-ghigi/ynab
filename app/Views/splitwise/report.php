@@ -102,7 +102,7 @@ $account = static fn (?string $id): string => esc($accounts[$id] ?? (string) $id
                         </div>
                     <?php endforeach ?>
                 </td>
-                <?= view('partials/amount', ['amount' => -$e['cost']]) ?>
+                <?= view('partials/amount', ['amount' => -$e['cost']], ['saveData' => false]) ?>
             </tr>
         <?php endforeach ?>
         </tbody>
@@ -130,7 +130,7 @@ $account = static fn (?string $id): string => esc($accounts[$id] ?? (string) $id
                         <div><?= date_it($t['date']) ?> · <?= isset($t['account_name']) ? esc($t['account_name']) : $account($t['account_id']) ?>: <span class="<?= $t['amount'] < 0 ? 'neg' : 'pos' ?>"><?= milli($t['amount']) ?></span></div>
                     <?php endforeach ?>
                 </td>
-                <?= view('partials/amount', ['amount' => -$e['cost']]) ?>
+                <?= view('partials/amount', ['amount' => -$e['cost']], ['saveData' => false]) ?>
             </tr>
         <?php endforeach ?>
         </tbody>

@@ -11,6 +11,7 @@ use DateTimeImmutable;
  * 2. same amount and |date difference| <= tolerance; when several pairs compete,
  *    smaller date difference wins, then the more similar description.
  *    Pairing is 1:1 and globally greedy, so legitimate duplicates are handled.
+ *    Rows in another currency (StatementRow::isForeign) are left out: their amount on YNAB is unknown.
  * 3. rows still unmatched are paired the same way with the red-flagged transactions
  *    (transfers included) of an optional holding account (e.g. Splitwise): those are
  *    proposed to be moved to the target account instead of creating a new transaction.
@@ -199,7 +200,8 @@ class TransactionMatcher
 
         $pairs = [];
         foreach ($rows as $row) {
-            if (isset($rowMatch[$row->index])) {
+            // a foreign amount says nothing about the one on YNAB: such rows match by import_id only
+            if (isset($rowMatch[$row->index]) || $row->isForeign()) {
                 continue;
             }
             foreach ($byAmount[$row->amountMilli] ?? [] as $id) {

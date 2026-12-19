@@ -180,7 +180,7 @@ $chk = static fn (string $f) => (old($f) !== null ? (bool) old($f) : ! empty($pr
                     <td class="date"><?= row_dates($r) ?></td>
                     <td><?= esc($r->payee) ?></td>
                     <td class="muted"><?= esc($r->memo) ?></td>
-                    <?= view('partials/amount', ['amount' => $r->amountMilli]) ?>
+                    <?= view('partials/amount', ['amount' => $r->amountMilli], ['saveData' => false]) ?>
                 </tr>
             <?php endforeach ?>
             </tbody>

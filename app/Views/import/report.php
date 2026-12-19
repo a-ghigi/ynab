@@ -17,6 +17,9 @@ $cleared   = (int) (end($commits)['cleared'] ?? 0);
 // reconciled transactions are already settled against an earlier statement: hidden until asked for
 $isReconciled   = static fn (array $tx): bool => ($tx['cleared'] ?? null) === 'reconciled';
 $reconciledOnly = count(array_filter($result['ynab_only'], $isReconciled));
+// rows in another currency: their EUR amount is typed in before creating them
+$foreign        = static fn (array $r): bool => ! empty($r['currency']);
+$foreignMissing = count(array_filter($result['missing'], static fn ($m) => $foreign($m['row']) && $m['insertable']));
 ?>
 <?= $this->extend('layout') ?>
 <?= $this->section('content') ?>
@@ -92,7 +95,7 @@ $reconciledOnly = count(array_filter($result['ynab_only'], $isReconciled));
                 <td id="move-<?= $r['index'] ?>-desc"><?= esc(trim($r['payee'] . ' ' . $r['memo'])) ?></td>
                 <td><?= esc($t['payee_name'] ?? '') ?></td>
                 <td class="muted"><?= esc($t['memo'] ?? '') ?></td>
-                <?= view('partials/amount', ['amount' => $r['amount_milli']]) ?>
+                <?= view('partials/amount', ['amount' => $r['amount_milli']], ['saveData' => false]) ?>
             </tr>
         <?php endforeach ?>
         </tbody>
@@ -116,7 +119,7 @@ $reconciledOnly = count(array_filter($result['ynab_only'], $isReconciled));
             <tr>
                 <td>
                     <?php if (! $committed && $m['insertable']): ?>
-                        <input type="checkbox" name="rows[]" value="<?= $r['index'] ?>" checked class="row-cb" aria-labelledby="row-<?= $r['index'] ?>-date row-<?= $r['index'] ?>-payee row-<?= $r['index'] ?>-memo">
+                        <input type="checkbox" name="rows[]" value="<?= $r['index'] ?>"<?= $foreign($r) ? '' : ' checked' ?> class="row-cb" id="row-<?= $r['index'] ?>-cb" aria-labelledby="row-<?= $r['index'] ?>-date row-<?= $r['index'] ?>-payee row-<?= $r['index'] ?>-memo">
                     <?php elseif (! $m['insertable']): ?>
                         <span title="<?= esc($m['reason'] ?? '', 'attr') ?>">⛔</span>
                     <?php endif ?>
@@ -124,12 +127,21 @@ $reconciledOnly = count(array_filter($result['ynab_only'], $isReconciled));
                 <td class="date" id="row-<?= $r['index'] ?>-date"><?= row_dates($r) ?></td>
                 <td id="row-<?= $r['index'] ?>-payee"><?= esc($r['payee']) ?></td>
                 <td class="muted" id="row-<?= $r['index'] ?>-memo"><?= esc($r['memo']) ?><?php if ($m['reason']): ?><br><em><?= esc($m['reason']) ?></em><?php endif ?></td>
-                <?= view('partials/amount', ['amount' => $r['amount_milli']]) ?>
+                <?php if ($foreign($r) && ! $committed && $m['insertable']): ?>
+                    <?= view('partials/amount', ['amount' => $r['amount_milli'], 'currency' => $r['currency'], 'extra' =>
+                        '<input type="number" name="amounts[' . $r['index'] . ']" step="0.01" min="0.01" inputmode="decimal" placeholder="EUR"'
+                        . ' class="eur-amount" data-cb="row-' . $r['index'] . '-cb" aria-label="Importo in EUR di ' . esc($r['payee'], 'attr') . '" aria-describedby="foreign-help">'], ['saveData' => false]) ?>
+                <?php else: ?>
+                    <?= view('partials/amount', ['amount' => $r['amount_milli'], 'currency' => $r['currency'] ?? null], ['saveData' => false]) ?>
+                <?php endif ?>
                 <td class="muted"><?= $r['line'] ?></td>
             </tr>
         <?php endforeach ?>
         </tbody>
     </table></div>
+    <?php if (! $committed && $foreignMissing > 0): ?>
+        <p class="muted" id="foreign-help"><small>Per i movimenti in altra valuta la banca non fornisce il controvalore: scrivi l'importo in EUR addebitato (senza segno) e il movimento viene selezionato.</small></p>
+    <?php endif ?>
     <?php endif ?>
 </section>
 
@@ -161,7 +173,7 @@ $reconciledOnly = count(array_filter($result['ynab_only'], $isReconciled));
                 <td class="date"><?= date_it($t['date']) ?></td>
                 <td><?= esc($t['payee_name'] ?? '') ?><?php if ($t['is_transfer']): ?> <span class="badge">trasferimento</span><?php endif ?></td>
                 <td class="muted"><?= esc($t['memo'] ?? '') ?></td>
-                <?= view('partials/amount', ['amount' => $t['amount']]) ?>
+                <?= view('partials/amount', ['amount' => $t['amount']], ['saveData' => false]) ?>
                 <td class="muted"><?= esc($t['cleared'] ?? '') ?><?= $t['approved'] ? '' : ', da approvare' ?></td>
             </tr>
         <?php endforeach ?>
@@ -188,7 +200,9 @@ $reconciledOnly = count(array_filter($result['ynab_only'], $isReconciled));
                 <td class="date"><?= date_it($t['date']) ?><?php if ($mt['date_diff']): ?> <span class="muted">(<?= $mt['date_diff'] ?> gg)</span><?php endif ?></td>
                 <td id="clear-<?= $r['index'] ?>-desc"><?= esc(trim($r['payee'] . ' ' . $r['memo'])) ?></td>
                 <td><?= esc($t['payee_name'] ?? '') ?></td>
-                <?= view('partials/amount', ['amount' => $r['amount_milli']]) ?>
+                <?= view('partials/amount', $foreign($r)
+                    ? ['amount' => $r['amount_milli'], 'currency' => $r['currency'], 'extra' => '<br><span class="muted">' . milli((int) $t['amount']) . ' su YNAB</span>']
+                    : ['amount' => $r['amount_milli']], ['saveData' => false]) ?>
                 <td class="muted"><?= esc($t['cleared'] ?? '') ?><?= ($t['approved'] ?? null) === false ? ', da approvare' : '' ?></td>
                 <td class="muted"><?= $mt['method'] === 'import_id' ? 'import_id' : 'importo + data' ?><?php if ($mt['method'] === 'import_id' && $mt['date_diff'] > (int) $run['tolerance_days']): ?> <span class="neg" title="Data oltre la tolleranza: YNAB può aver fuso il movimento importato con un altro dello stesso importo. Controlla beneficiario e data su YNAB.">⚠ da verificare</span><?php endif ?></td>
             </tr>
@@ -208,6 +222,10 @@ $reconciledOnly = count(array_filter($result['ynab_only'], $isReconciled));
 <script>
 document.querySelectorAll('.check-all').forEach(all => all.addEventListener('change', () =>
     document.querySelectorAll('.' + all.dataset.target).forEach(cb => cb.checked = all.checked)));
+document.querySelectorAll('.eur-amount').forEach(input => input.addEventListener('input', () => {
+    const cb = document.getElementById(input.dataset.cb);
+    if (cb) cb.checked = input.value !== '';
+}));
 document.querySelectorAll('.toggle-reconciled').forEach(btn => btn.addEventListener('click', () => {
     const hidden = document.getElementById(btn.getAttribute('aria-controls')).classList.toggle('hide-reconciled');
     btn.setAttribute('aria-expanded', String(! hidden));

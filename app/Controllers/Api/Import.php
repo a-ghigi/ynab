@@ -118,13 +118,20 @@ class Import extends BaseApiController
         return $this->handle(fn () => $this->respond(['run' => $this->present(service('reconcile')->refresh($id))]));
     }
 
-    /** POST /api/import/{id}/commit  JSON {"rows": [index, ...], "move": [index, ...], "clear": [index, ...]} */
+    /**
+     * POST /api/import/{id}/commit  JSON {"rows": [index, ...], "move": [index, ...], "clear": [index, ...],
+     * "amounts": {"index": "59.12", ...}}: amounts in EUR, required for the selected rows in another currency
+     */
     public function commit(int $id)
     {
         $json  = $this->request->getJSON(true);
         $list  = static fn (string $k): array => is_array($json) && isset($json[$k]) && is_array($json[$k]) ? array_map('intval', $json[$k]) : [];
 
-        return $this->handle(fn () => $this->respond(['commit' => service('reconcile')->commit($id, $list('rows'), $list('move'), $list('clear'))]));
+        $amounts = is_array($json) && isset($json['amounts']) && is_array($json['amounts'])
+            ? array_map('strval', array_filter($json['amounts'], 'is_scalar'))
+            : [];
+
+        return $this->handle(fn () => $this->respond(['commit' => service('reconcile')->commit($id, $list('rows'), $list('move'), $list('clear'), $amounts)]));
     }
 
     private function present(array $run): array

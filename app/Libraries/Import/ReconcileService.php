@@ -314,8 +314,10 @@ class ReconcileService
      * @param list<int> $rowIndexes   missing rows to create (StatementRow::$index)
      * @param list<int> $moveIndexes  rows whose matched holding-account transaction must be moved
      * @param list<int> $clearIndexes rows whose matched transaction must be marked cleared and approved
+     * @param array<int|string, string> $amounts amount in the account's currency, by row index, of the rows in
+     *                                            another currency: positive decimal with a dot, the sign is the row's
      */
-    public function commit(int $runId, array $rowIndexes, array $moveIndexes = [], array $clearIndexes = []): array
+    public function commit(int $runId, array $rowIndexes, array $moveIndexes = [], array $clearIndexes = [], array $amounts = []): array
     {
         $run = $this->runs->find($runId);
         if ($run === null) {
@@ -342,7 +344,24 @@ class ReconcileService
 
                 continue;
             }
-            $payload[] = $this->toYnabTransaction($row, $run['account_id'], (bool) ($run['result_json']['flag_red'] ?? false));
+            $amount = null;
+            if (! empty($row['currency'])) {
+                // checked before anything is sent: a missing amount must not leave a half-applied commit
+                $amount = EnableBankingMapper::toMilli((string) ($amounts[$row['index']] ?? ''));
+                if ($amount === null || $amount <= 0) {
+                    helper('money');
+
+                    throw new InvalidArgumentException(sprintf(
+                        "Inserire l'importo in EUR di %s del %s (%s %s)",
+                        $row['payee'] !== '' ? $row['payee'] : 'movimento',
+                        date_it($row['date']),
+                        milli(abs((int) $row['amount_milli'])),
+                        $row['currency'],
+                    ));
+                }
+                $amount = (int) $row['amount_milli'] < 0 ? -$amount : $amount;
+            }
+            $payload[] = $this->toYnabTransaction($row, $run['account_id'], (bool) ($run['result_json']['flag_red'] ?? false), $amount);
         }
 
         $wantedMoves = array_flip(array_map('intval', $moveIndexes));
@@ -504,7 +523,8 @@ class ReconcileService
         return $payload;
     }
 
-    public function toYnabTransaction(array $row, string $accountId, bool $flagRed = false): array
+    /** @param ?int $amountMilli amount in the account's currency, given by hand for a row in another currency */
+    public function toYnabTransaction(array $row, string $accountId, bool $flagRed = false, ?int $amountMilli = null): array
     {
         $payee = $row['payee'] !== '' ? mb_substr($row['payee'], 0, 200) : null;
         $memo  = $row['memo'] !== '' ? mb_substr($row['memo'], 0, 500) : null;
@@ -512,7 +532,7 @@ class ReconcileService
         return ($flagRed ? ['flag_color' => TransactionMatcher::HOLDING_FLAG] : []) + [
             'account_id' => $accountId,
             'date'       => $row['date'],
-            'amount'     => (int) $row['amount_milli'],
+            'amount'     => $amountMilli ?? (int) $row['amount_milli'],
             'payee_name' => $payee,
             'memo'       => $memo,
             'cleared'    => $this->config->defaultCleared,

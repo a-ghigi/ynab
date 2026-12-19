@@ -66,6 +66,8 @@
         table { font-size: .9em; }
         td.num, th.num { text-align: right; white-space: nowrap; }
         td.date { white-space: nowrap; }
+        /* EUR amount typed for a movement in another currency, under its amount */
+        td.num input.eur-amount { display: block; width: 7.5em; margin: .3em 0 0 auto; padding: .25em .5em; height: auto; text-align: right; font-size: inherit; }
         .neg { color: #c62828; } .pos { color: var(--amount-pos); }
         .muted { color: var(--pico-muted-color); font-size: .85em; }
         /* help text under a checkbox: Pico styles it only after text inputs; indented to the label text (box 1.25em + gap .5em + the space before the text) */
