@@ -28,8 +28,8 @@ class Ynab extends BaseConfig
     /** `cleared` value for created transactions: cleared|uncleared|reconciled. */
     public string $defaultCleared = 'cleared';
 
-    /** Whether created transactions are already approved. */
-    public bool $defaultApproved = false;
+    /** Whether created transactions are already approved: the statement confirms them, like the matched ones. */
+    public bool $defaultApproved = true;
 
     /** Max transactions sent in a single bulk POST. */
     public int $bulkChunkSize = 200;

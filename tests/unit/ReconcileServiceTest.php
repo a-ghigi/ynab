@@ -179,7 +179,7 @@ final class ReconcileServiceTest extends CIUnitTestCase
         $this->assertSame(200, mb_strlen($tx['payee_name']));
         $this->assertSame(500, mb_strlen($tx['memo']));
         $this->assertSame('cleared', $tx['cleared']);
-        $this->assertFalse($tx['approved']);
+        $this->assertTrue($tx['approved']);
         $this->assertSame('CI4:' . str_pad('0', 32, '0'), $tx['import_id']);
     }
 
