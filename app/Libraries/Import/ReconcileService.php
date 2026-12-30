@@ -282,7 +282,13 @@ class ReconcileService
         $since = $this->shiftDate(min($dates), -$toleranceDays);
         $until = $this->shiftDate(max($dates), $toleranceDays);
 
-        $transactions = $this->ynab->getTransactions($planId, $accountId, $since, $until);
+        // wider on the target account, to find possible duplicates just out of tolerance
+        $transactions = $this->ynab->getTransactions(
+            $planId,
+            $accountId,
+            $this->shiftDate($since, -TransactionMatcher::DUPLICATE_EXTRA_DAYS),
+            $this->shiftDate($until, TransactionMatcher::DUPLICATE_EXTRA_DAYS),
+        );
         // a transfer with the target account cannot be moved there: it would transfer to itself
         $holdingTxs   = $holdingAccountId !== null && $holdingAccountId !== ''
             ? array_values(array_filter(

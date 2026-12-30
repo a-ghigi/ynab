@@ -19,7 +19,9 @@ use DateTimeImmutable;
  * Output (plain arrays, JSON serializable):
  *  - matched:   [{row, ynab, date_diff, method}]
  *  - to_move:   [{row, ynab, date_diff}]   holding-account transactions to move
- *  - missing:   [{row, insertable, reason}]
+ *  - missing:   [{row, insertable, reason, duplicate}]   duplicate: {ynab, date_diff} or null, an unmatched
+ *               target-account transaction that may be the same movement, dated a little beyond the tolerance
+ *               (card issuers change date and description of a movement once it is booked)
  *  - ynab_only: [ynab]   unmatched target-account transactions dated within the file's range,
  *               cut to the period asked to the bank ($periodFrom/$periodTo), if any: a bank answers
  *               by booking date, so rows may carry earlier operation dates for days it never listed
@@ -27,6 +29,12 @@ use DateTimeImmutable;
 class TransactionMatcher
 {
     public const HOLDING_FLAG = 'red';
+
+    /** Days beyond the tolerance within which an unmatched transaction is reported as a possible duplicate. */
+    public const DUPLICATE_EXTRA_DAYS = 7;
+
+    /** Share of the transaction's words the row must contain to be a possible duplicate (see similarity()). */
+    private const DUPLICATE_MIN_WORDS = 0.5;
 
     /**
      * @param list<StatementRow>         $rows
@@ -79,7 +87,17 @@ class TransactionMatcher
         $usedHolding = [];
         $moveMatch   = $this->pairByAmountAndDate($rows, $rowMatch, $holding, $usedHolding, $toleranceDays);
 
-        // 4. build result
+        // 4. possible duplicates: rows about to be created that look like a transaction just out of tolerance
+        $duplicates = $this->pairByAmountAndDate(
+            $rows,
+            $rowMatch + $moveMatch,
+            $ynab,
+            $usedYnab,
+            $toleranceDays + self::DUPLICATE_EXTRA_DAYS,
+            self::DUPLICATE_MIN_WORDS,
+        );
+
+        // 5. build result
         $result = ['matched' => [], 'to_move' => [], 'missing' => [], 'ynab_only' => []];
 
         foreach ($rows as $row) {
@@ -111,6 +129,10 @@ class TransactionMatcher
                 'row'        => $row->toArray(),
                 'insertable' => ! $future,
                 'reason'     => $future ? 'Data futura: YNAB non accetta transazioni con data futura' : null,
+                'duplicate'  => isset($duplicates[$row->index]) ? [
+                    'ynab'      => $this->summarize($ynab[$duplicates[$row->index][0]]),
+                    'date_diff' => $duplicates[$row->index][1],
+                ] : null,
             ];
         }
 
@@ -186,10 +208,11 @@ class TransactionMatcher
     /**
      * 1:1 greedy pairing of the rows not yet in $rowMatch with the transactions not yet in $used:
      * same amount, |date diff| <= tolerance; best pairs first (date diff, then description similarity).
+     * Pairs whose word similarity is below $minWords are left out.
      *
      * @return array<int, array{0: string, 1: int}> row index => [transaction id, date diff]
      */
-    private function pairByAmountAndDate(array $rows, array $rowMatch, array $transactions, array $used, int $toleranceDays): array
+    private function pairByAmountAndDate(array $rows, array $rowMatch, array $transactions, array $used, int $toleranceDays, float $minWords = 0.0): array
     {
         $byAmount = [];
         foreach ($transactions as $id => $tx) {
@@ -208,7 +231,9 @@ class TransactionMatcher
                 $diff = $this->rowDayDiff($row, $transactions[$id]['date']);
                 if ($diff <= $toleranceDays) {
                     [$words, $chars] = $this->similarity($row, $transactions[$id]);
-                    $pairs[]         = [$diff, -$words, -$chars, $row->index, $id];
+                    if ($words >= $minWords) {
+                        $pairs[] = [$diff, -$words, -$chars, $row->index, $id];
+                    }
                 }
             }
         }

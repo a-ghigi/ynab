@@ -57,6 +57,37 @@ final class TransactionMatcherTest extends CIUnitTestCase
         $this->assertSame([], $r['ynab_only']); // 14/11 is outside the file range [10/11, 10/11]
     }
 
+    public function testPossibleDuplicateJustOutOfTolerance(): void
+    {
+        // Nexi: "Amazon.it" of 08/11 became "Amazon.it*FR9AN0PJ5" of 12/11 once booked
+        $row = $this->row(0, '2026-11-12', -5930, 'Amazon.it*FR9AN0PJ5');
+        $tx  = fn (string $date, array $extra = []): array => $this->tx('a', $date, -5930, $extra + ['payee_name' => 'Amazon']);
+
+        $r = $this->doMatch([$row], [$tx('2026-11-08')]);
+        $this->assertSame([], $r['matched']);
+        $this->assertTrue($r['missing'][0]['insertable']);
+        $this->assertSame('a', $r['missing'][0]['duplicate']['ynab']['id']);
+        $this->assertSame(4, $r['missing'][0]['duplicate']['date_diff']);
+
+        // last day of the window (tolerance 3 + 7), then one day more
+        $this->assertNotNull($this->doMatch([$row], [$tx('2026-11-02')])['missing'][0]['duplicate']);
+        $this->assertNull($this->doMatch([$row], [$tx('2026-11-01')])['missing'][0]['duplicate']);
+
+        // another payee
+        $this->assertNull($this->doMatch([$row], [$tx('2026-11-08', ['payee_name' => 'Esselunga'])])['missing'][0]['duplicate']);
+    }
+
+    public function testTransactionAlreadyMatchedIsNotAPossibleDuplicate(): void
+    {
+        $r = $this->doMatch(
+            [$this->row(0, '2026-11-08', -5930, 'Amazon.it'), $this->row(1, '2026-11-12', -5930, 'Amazon.it')],
+            [$this->tx('a', '2026-11-08', -5930, ['payee_name' => 'Amazon'])],
+        );
+
+        $this->assertCount(1, $r['matched']);
+        $this->assertNull($r['missing'][0]['duplicate']);
+    }
+
     public function testForeignRowMatchesByImportIdOnly(): void
     {
         $usd       = new StatementRow(0, 1, '2026-11-10', -64420, 'Axosoft', '64,42 USD', null, 'USD');

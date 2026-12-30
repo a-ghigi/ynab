@@ -300,6 +300,28 @@ final class PagesTest extends CIUnitTestCase
         $r->assertDontSee('name="clear[]" value="0"');
     }
 
+    public function testReportLeavesPossibleDuplicatesUnselected(): void
+    {
+        $r = $this->get('import/9');
+        $r->assertSee('name="rows[]" value="1" checked');
+        $r->assertDontSee('possibile duplicato');
+
+        $run = $this->sampleRun();
+        $run['result_json']['missing'][0]['duplicate'] = [
+            'ynab'      => ['payee_name' => 'Amazon <b>', 'cleared' => 'reconciled'] + $run['result_json']['ynab_only'][0],
+            'date_diff' => 10,
+        ];
+        $runs = $this->createMock(\App\Models\ImportRunModel::class);
+        $runs->method('find')->willReturn($run);
+        Factories::injectMock('models', \App\Models\ImportRunModel::class, $runs);
+
+        $r = $this->get('import/9');
+        $r->assertSee('name="rows[]" value="1" class="row-cb"');   // selectable, not selected
+        $r->assertSee('data-target="row-cb" aria-label');
+        $r->assertSee('1 possibile duplicato non selezionato');
+        $r->assertSee('di «Amazon &lt;b&gt;» del 15/11/2026 (10 gg, riconciliata)');
+    }
+
     public function testReportHidesReconciledYnabOnlyRows(): void
     {
         $r = $this->get('import/9');

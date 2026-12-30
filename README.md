@@ -32,6 +32,7 @@ Il token si crea in YNAB → *Account Settings* → *Developer Settings* → *Pe
 - **Flag rosso sui movimenti creati** (facoltativo, ricordato per conto bancario e profilo): i movimenti creati ricevono il flag rosso, così un import successivo che usa quell'account come account di appoggio può spostarli. Esempio: PayPal importato nell'account *Da assegnare* con il flag; l'import della carta di credito, con *Da assegnare* come account di appoggio, sposta sulla carta i pagamenti PayPal fatti con la carta, che mantengono beneficiario e categoria. Quelli pagati con il saldo PayPal o con il conto restano in *Da assegnare*.
 - **Cleared e approvate**: le transazioni *già presenti* ancora *uncleared* o non approvate su YNAB sono proposte (con checkbox, selezionate di default) per essere marcate *cleared* e approvate, perché l'estratto conto le conferma. Lo stato delle transazioni *reconciled* non viene mai cambiato. Anche qui l'app verifica il nuovo stato nella risposta di YNAB. Per lo stesso motivo i movimenti *creati* nascono già *cleared* e approvati.
 - Le righe con data futura non sono inseribili, perché YNAB non le accetta.
+- Un movimento mancante con lo stesso importo e una descrizione simile a una transazione non abbinata, datata fino a 7 giorni oltre la tolleranza, è segnalato come *possibile duplicato* e non è selezionato: le carte possono cambiare data e descrizione di una spesa quando la contabilizzano.
 - *Solo su YNAB* elenca le transazioni non abbinate con data tra la prima e l'ultima del file. Sono solo segnalate, l'app non le elimina.
 
 ## Splitwise

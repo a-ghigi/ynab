@@ -19,6 +19,8 @@ $isReconciled   = static fn (array $tx): bool => ($tx['cleared'] ?? null) === 'r
 $reconciledOnly = count(array_filter($result['ynab_only'], $isReconciled));
 // rows in another currency: their EUR amount is typed in before creating them
 $foreign        = static fn (array $r): bool => ! empty($r['currency']);
+// rows that may already be on YNAB with another date: left unselected (no key in runs analyzed before the check)
+$duplicateCount = count(array_filter($result['missing'], static fn ($m) => ! empty($m['duplicate']) && $m['insertable']));
 $foreignMissing = count(array_filter($result['missing'], static fn ($m) => $foreign($m['row']) && $m['insertable']));
 ?>
 <?= $this->extend('layout') ?>
@@ -109,24 +111,27 @@ $foreignMissing = count(array_filter($result['missing'], static fn ($m) => $fore
     <?php if ($result['missing'] === []): ?>
         <p>Nessuno: tutti i movimenti del file sono già su YNAB<?= $toMove !== [] ? ' o da spostare' : '' ?>.</p>
     <?php else: ?>
+    <?php if (! $committed && $duplicateCount > 0): ?>
+        <p class="muted">⚠ <?= plural($duplicateCount, 'possibile duplicato non selezionato', 'possibili duplicati non selezionati') ?>: su YNAB c'è già una transazione con lo stesso importo e una descrizione simile, ma con data oltre la tolleranza. Seleziona il movimento solo se è davvero un'altra spesa.</p>
+    <?php endif ?>
     <div class="table-wrap"><table class="striped">
         <thead><tr>
-            <th><?php if (! $committed && $insertableCount): ?><input type="checkbox" class="check-all" data-target="row-cb" checked aria-label="Seleziona tutti"><?php endif ?></th>
+            <th><?php if (! $committed && $insertableCount): ?><input type="checkbox" class="check-all" data-target="row-cb"<?= $duplicateCount > 0 ? '' : ' checked' ?> aria-label="Seleziona tutti"><?php endif ?></th>
             <th>Data</th><th>Beneficiario</th><th>Note</th><th class="num">Importo</th><th>Riga</th>
         </tr></thead>
         <tbody>
-        <?php foreach ($result['missing'] as $m): $r = $m['row']; ?>
+        <?php foreach ($result['missing'] as $m): $r = $m['row']; $dup = $committed ? null : ($m['duplicate'] ?? null); ?>
             <tr>
                 <td>
                     <?php if (! $committed && $m['insertable']): ?>
-                        <input type="checkbox" name="rows[]" value="<?= $r['index'] ?>"<?= $foreign($r) ? '' : ' checked' ?> class="row-cb" id="row-<?= $r['index'] ?>-cb" aria-labelledby="row-<?= $r['index'] ?>-date row-<?= $r['index'] ?>-payee row-<?= $r['index'] ?>-memo">
+                        <input type="checkbox" name="rows[]" value="<?= $r['index'] ?>"<?= $foreign($r) || $dup ? '' : ' checked' ?> class="row-cb" id="row-<?= $r['index'] ?>-cb" aria-labelledby="row-<?= $r['index'] ?>-date row-<?= $r['index'] ?>-payee row-<?= $r['index'] ?>-memo">
                     <?php elseif (! $m['insertable']): ?>
                         <span title="<?= esc($m['reason'] ?? '', 'attr') ?>">⛔</span>
                     <?php endif ?>
                 </td>
                 <td class="date" id="row-<?= $r['index'] ?>-date"><?= row_dates($r) ?></td>
                 <td id="row-<?= $r['index'] ?>-payee"><?= esc($r['payee']) ?></td>
-                <td class="muted" id="row-<?= $r['index'] ?>-memo"><?= esc($r['memo']) ?><?php if ($m['reason']): ?><br><em><?= esc($m['reason']) ?></em><?php endif ?></td>
+                <td class="muted" id="row-<?= $r['index'] ?>-memo"><?= esc($r['memo']) ?><?php if ($m['reason']): ?><br><em><?= esc($m['reason']) ?></em><?php endif ?><?php if ($dup): ?><br><span class="neg">⚠ possibile duplicato</span> di «<?= esc($dup['ynab']['payee_name'] ?? '') ?>» del <?= date_it($dup['ynab']['date']) ?> (<?= $dup['date_diff'] ?> gg<?= $isReconciled($dup['ynab']) ? ', riconciliata' : '' ?>)<?php endif ?></td>
                 <?php if ($foreign($r) && ! $committed && $m['insertable']): ?>
                     <?= view('partials/amount', ['amount' => $r['amount_milli'], 'currency' => $r['currency'], 'extra' =>
                         '<input type="text" name="amounts[' . $r['index'] . ']" inputmode="decimal" pattern="\\s*[0-9]+([.,][0-9]{1,2})?\\s*" title="Importo in EUR, con virgola o punto per i decimali (es. 62,94)" placeholder="EUR" autocomplete="off"'

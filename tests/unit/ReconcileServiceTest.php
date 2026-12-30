@@ -56,7 +56,7 @@ final class ReconcileServiceTest extends CIUnitTestCase
         $this->ynab->method('findAccount')->willReturn(['id' => self::ACCOUNT, 'name' => 'Conto']);
         $this->ynab->expects($this->once())
             ->method('getTransactions')
-            ->with(self::PLAN, self::ACCOUNT, '2026-10-31', '2026-12-01')
+            ->with(self::PLAN, self::ACCOUNT, '2026-10-24', '2026-12-08')   // ± 3, ± 7 more for possible duplicates
             ->willReturn([
                 ['id' => 't1', 'date' => '2026-11-04', 'amount' => -45300, 'payee_name' => 'Esselunga', 'deleted' => false],
                 ['id' => 't2', 'date' => '2026-11-15', 'amount' => -9990, 'payee_name' => 'Manuale', 'deleted' => false],
@@ -86,7 +86,7 @@ final class ReconcileServiceTest extends CIUnitTestCase
     {
         $this->ynab->method('findAccount')->willReturn(['id' => self::ACCOUNT, 'name' => 'Conto']);
         $this->ynab->expects($this->once())->method('getTransactions')
-            ->with(self::PLAN, self::ACCOUNT, '2026-08-24', '2026-09-05')   // all dates ± 3
+            ->with(self::PLAN, self::ACCOUNT, '2026-08-17', '2026-09-12')   // all dates ± 3, ± 7 more for possible duplicates
             ->willReturn([]);
 
         $stored = null;
@@ -468,7 +468,7 @@ final class ReconcileServiceTest extends CIUnitTestCase
             'result_json' => ['warnings' => ['Riga 9 ignorata'], 'commit' => $oldCommit],   // run confirmed before the history existed
         ]);
 
-        // same window as analyze: all dates (main and check) ± tolerance, target and holding account
+        // same window as analyze: all dates (main and check) ± tolerance, 7 days wider on the target account
         $calls = [];
         $this->ynab->expects($this->exactly(2))->method('getTransactions')
             ->willReturnCallback(static function ($plan, $account, $since, $until) use (&$calls, $holdingId) {
@@ -489,7 +489,7 @@ final class ReconcileServiceTest extends CIUnitTestCase
 
         $run = $this->service->refresh(5);
 
-        $this->assertSame([[self::ACCOUNT, '2026-11-08', '2026-11-22'], [$holdingId, '2026-11-08', '2026-11-22']], $calls);
+        $this->assertSame([[self::ACCOUNT, '2026-11-01', '2026-11-29'], [$holdingId, '2026-11-08', '2026-11-22']], $calls);
         $this->assertSame(ImportRunModel::STATUS_ANALYZED, $saved['status']);
         $this->assertSame(['rows' => 2, 'matched' => 1, 'to_move' => 0, 'missing' => 1, 'ynab_only' => 0], $saved['result_json']['summary']);
         $this->assertSame('new', $saved['result_json']['matched'][0]['ynab']['id']);
@@ -566,7 +566,7 @@ final class ReconcileServiceTest extends CIUnitTestCase
         ]);
         $this->ynab->method('findAccount')->willReturn(['id' => self::ACCOUNT, 'name' => 'Conto']);
         $this->ynab->expects($this->once())->method('getTransactions')
-            ->with(self::PLAN, self::ACCOUNT, '2026-11-01', '2026-11-29')   // all dates (booking and value) ± 2
+            ->with(self::PLAN, self::ACCOUNT, '2026-10-25', '2026-12-06')   // all dates (booking and value) ± 2, ± 7 more for possible duplicates
             ->willReturn([['id' => 't1', 'date' => '2026-11-04', 'amount' => -45300, 'payee_name' => 'Esselunga', 'deleted' => false]]);
 
         $stored = null;
